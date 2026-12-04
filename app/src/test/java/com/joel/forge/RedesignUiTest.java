@@ -110,7 +110,8 @@ public class RedesignUiTest {
     assertEquals("Start focus", ((TextView) tagged(a, "focus_primary")).getText().toString());
     tagged(a, "nav_plan").performClick();
     assertNotNull(text(root(a), "Your plan"));
-    assertNotNull(text(root(a), "Adjust day"));
+    assertNotNull(tagged(a, "edit_day_plan"));
+    assertNull(text(root(a), "Adjust day"));
     tagged(a, "nav_life").performClick();
     assertNotNull(text(root(a), "Weekly review"));
     assertNotNull(text(root(a), "Quick inbox"));

@@ -9,6 +9,22 @@ public class ActionReceiver extends BroadcastReceiver {
   public void onReceive(Context c, Intent intent) {
     String action = intent.getAction();
     if (action == null) return;
+    if (action.equals("com.joel.forge.ACTIVITY_START")
+        || action.equals("com.joel.forge.ACTIVITY_SKIP")) {
+      Store.edit(
+          c,
+          d ->
+              ActivityActions.apply(
+                  d,
+                  intent.getStringExtra("date"),
+                  intent.getStringExtra("blockId"),
+                  intent.getIntExtra("expectedStart", -1),
+                  action.endsWith("START") ? "START" : "SKIP",
+                  System.currentTimeMillis()));
+      c.getSystemService(android.app.NotificationManager.class)
+          .cancel(intent.getIntExtra("notificationId", 0));
+      return;
+    }
     if (action.endsWith("TODO_DONE") || action.endsWith("TODO_SNOOZE")) {
       String todoId = intent.getStringExtra("todoId");
       long now = System.currentTimeMillis();

@@ -10,6 +10,33 @@ import java.util.*;
 import org.json.*;
 
 final class MealUi {
+  static void details(MainActivity a, LocalDate date, String slot) {
+    Ui.sheet(
+        a,
+        slot + " · " + date,
+        p -> {
+          JSONObject m = Meals.saved(Store.read(a), date, slot);
+          if (m == null) {
+            p.addView(Ui.text(a, "Nothing planned for this meal yet.", 16, Ui.MUTED));
+            p.addView(Ui.button(a, "Choose meal", true, () -> manual(a, date, slot, null)));
+            p.addView(Ui.action(a, "Generate with AI", () -> ai(a, date)));
+            p.addView(Ui.action(a, "Offline suggestions", () -> draft(a, date, 1)));
+          } else {
+            p.addView(Ui.bold(a, m.optString("title"), 24, Ui.TEXT));
+            p.addView(Ui.text(a, m.optInt("minutes", 30) + " min cooking estimate", 13, Ui.MUTED));
+            Ui.label(p, "INGREDIENTS");
+            p.addView(
+                Ui.text(a, MainActivity.join(Engine.array(m, "ingredients"), ", "), 15, Ui.TEXT));
+            if (!m.optString("notes").isEmpty()) {
+              Ui.label(p, "PREPARATION NOTES");
+              p.addView(Ui.text(a, m.optString("notes"), 15, Ui.TEXT));
+            }
+            if (m.optBoolean("eaten")) p.addView(Ui.text(a, "Logged as eaten", 14, Ui.MINT));
+            p.addView(Ui.action(a, "Open meal planner", () -> open(a, date)));
+          }
+        });
+  }
+
   static void open(MainActivity a, LocalDate date) {
     Ui.sheet(
         a,
@@ -318,6 +345,14 @@ final class MealUi {
               ingredients.setSingleLine(false);
               ingredients.setMinLines(3);
               Ui.field(p, "INGREDIENTS", ingredients);
+              EditText notes =
+                  Ui.input(
+                      a,
+                      "Optional preparation notes",
+                      existing == null ? "" : existing.optString("notes"));
+              notes.setSingleLine(false);
+              notes.setMinLines(2);
+              Ui.field(p, "PREPARATION NOTES · OPTIONAL", notes);
               EditText minutes =
                   Ui.input(
                       a,
@@ -347,6 +382,8 @@ final class MealUi {
                                   Meals.parts(ingredients.getText().toString()),
                                   "minutes",
                                   time,
+                                  "notes",
+                                  notes.getText().toString().trim(),
                                   "source",
                                   "Your meal",
                                   "treat",
@@ -369,6 +406,14 @@ final class MealUi {
   }
 
   static void schedule(MainActivity a, LocalDate date, String slot) {
+    if (Store.read(a).optInt("scheduleVersion") >= 1) {
+      ScheduleUi.editDay(a, date, false);
+      Ui.toast(
+          a,
+          "Edit the meal slot here, or add an activity with its meal type. Save changes when"
+              + " ready.");
+      return;
+    }
     JSONObject m = Meals.saved(Store.read(a), date, slot);
     if (m == null) return;
     final Dialog[] dialog = new Dialog[1];

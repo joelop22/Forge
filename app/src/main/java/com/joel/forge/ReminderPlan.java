@@ -63,8 +63,17 @@ final class ReminderPlan {
                   .toEpochMilli();
           List<JSONObject> todos = Planner.todos(d, key, b.optString("id"), false);
           String stable = b.optString("recurringId", b.optString("id"));
+          long reminderAt =
+              effective(
+                  d,
+                  start
+                      - Math.max(0, Math.min(60, d.optInt("advanceReminderMinutes", 0))) * 60000L);
+          boolean notifyStart =
+              b.optBoolean("reminder", true)
+                  && b.optLong("actualStartedAt") == 0
+                  && Engine.actionable(b);
           if (!todos.isEmpty()) {
-            if (Engine.actionable(b))
+            if (notifyStart)
               add(
                   out,
                   ledger,
@@ -75,7 +84,7 @@ final class ReminderPlan {
                       key,
                       b.optString("id"),
                       "",
-                      effective(d, start)),
+                      reminderAt),
                   now);
             long end = start + b.optInt("duration") * 60000L;
             add(
@@ -97,7 +106,7 @@ final class ReminderPlan {
                     "",
                     effective(d, end)),
                 now);
-          } else if (Engine.actionable(b))
+          } else if (notifyStart)
             add(
                 out,
                 ledger,
@@ -108,7 +117,7 @@ final class ReminderPlan {
                     key,
                     b.optString("id"),
                     "",
-                    effective(d, start)),
+                    reminderAt),
                 now);
         }
       if (offset >= 0

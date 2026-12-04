@@ -22,10 +22,16 @@ public final class Store {
       boolean needsSave =
           raw == null
               || data.optInt("plannerVersion") < 1
+              || data.optInt("scheduleVersion") < 1
               || !Engine.object(data, "days").has(Engine.date());
       Planner.migrate(data);
+      Schedules.migrate(data);
+      JSONObject previousDay = Engine.object(data, "days").optJSONObject(Engine.date());
+      int previousRevision = previousDay == null ? -1 : previousDay.optInt("scheduleRevision");
       Engine.day(data, LocalDate.now());
-      if (needsSave) write(c, data);
+      if (needsSave
+          || previousRevision != Engine.day(data, LocalDate.now()).optInt("scheduleRevision"))
+        write(c, data);
       return data;
     }
   }

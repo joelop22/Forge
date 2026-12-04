@@ -235,10 +235,15 @@ public final class Engine {
     JSONObject day = days.optJSONObject(key);
     if (day == null) {
       String routine =
-          d.optBoolean("autoRoutine", false)
-              ? (date.getDayOfWeek().getValue() >= 6 ? "Weekend" : "Workday")
-              : "Your plan";
-      JSONArray scheduled = instantiate(d, routine);
+          d.optInt("scheduleVersion") >= 1
+              ? Schedules.assigned(d, date)
+              : d.optBoolean("autoRoutine", false)
+                  ? (date.getDayOfWeek().getValue() >= 6 ? "Weekend" : "Workday")
+                  : "Your plan";
+      JSONArray scheduled =
+          d.optInt("scheduleVersion") >= 1
+              ? Schedules.instantiate(d, routine)
+              : instantiate(d, routine);
       JSONArray recurring = array(d, "recurring");
       for (int i = 0; i < recurring.length(); i++) {
         JSONObject r = recurring.optJSONObject(i);
@@ -246,6 +251,12 @@ public final class Engine {
             && (r.optString("repeatFrom").isEmpty()
                 || !date.isBefore(LocalDate.parse(r.optString("repeatFrom"))))) {
           if ((r.optInt("repeatDays") & (1 << (date.getDayOfWeek().getValue() - 1))) == 0) continue;
+          String meal = Schedules.slot(r);
+          boolean duplicateMeal = false;
+          if (!meal.isEmpty())
+            for (int j = 0; j < scheduled.length(); j++)
+              if (meal.equals(Schedules.slot(scheduled.optJSONObject(j)))) duplicateMeal = true;
+          if (duplicateMeal) continue;
           JSONObject t = copy(r);
           put(t, "id", id());
           put(t, "status", "pending");
@@ -272,7 +283,13 @@ public final class Engine {
               "review",
               new JSONObject());
       put(days, key, day);
+      if (d.optInt("scheduleVersion") >= 1) {
+        put(day, "routine", routine.isEmpty() ? "Your plan" : routine);
+        put(day, "scheduleManaged", true);
+        put(day, "scheduleRevision", d.optInt("scheduleRevision", 1));
+      }
     }
+    Schedules.refresh(d, date, day);
     return day;
   }
 
@@ -389,6 +406,11 @@ public final class Engine {
     JSONObject f = object(d, "focus");
     JSONObject active = findTask(d, f.optString("date"), f.optString("taskId"));
     if (active != null && actionable(active)) return active;
+    long epoch = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+    for (JSONObject t : tasks(d, now.toLocalDate()))
+      if ("running".equals(t.optString("status"))
+          && t.optLong("actualStartedAt") > 0
+          && epoch < t.optLong("actualStartedAt") + t.optInt("duration") * 60000L) return t;
     int minute = minute(now.toLocalTime());
     JSONObject next = null, overdue = null;
     for (JSONObject t : tasks(d, now.toLocalDate())) {
@@ -759,6 +781,7 @@ public final class Engine {
 
   public static void validate(JSONObject d) {
     if (d.optInt("schema") != 1) throw new IllegalArgumentException("Unsupported backup version");
+    Schedules.validate(d);
     if (d.optJSONObject("days") == null
         || d.optJSONObject("routines") == null
         || d.optJSONArray("rules") == null)

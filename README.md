@@ -2,7 +2,17 @@
 
 A lightweight, offline Android day planner with daily essentials, weekly rules, focus sessions, flexible day exceptions, bedtime app restrictions, and two native home-screen widgets.
 
-## Version 1.3 — optional in-app meal AI
+## Version 1.4 — your schedules, meal times and reminder actions
+
+- **Profile → Settings → Schedules** creates empty routines, edits activities with start/end time pickers, assigns weekdays, duplicates, renames and deletes schedules. Weekdays, Weekend, Holiday and Busy day are empty starter names. Existing custom templates and saved days migrate without losing work.
+- **Settings → Meal times** separately enables breakfast, lunch and dinner with chosen times, duration and reminders. Following schedules preload meals once; each meal can have a custom time or be removed from a schedule. No meal time is enabled or invented for you.
+- **Today** has a schedule selector for a one-date override. Tapping a current meal opens that date's specific food plan, ingredients and optional preparation notes, or offers manual/AI meal planning when none is saved. Starting a meal does not enable focus restrictions.
+- **Plan → Edit**, beside **+**, opens a private draft of the selected date's full plan. Apply activity edits, delete with Undo, then Save changes or Cancel. Structural edits are removed from timeline details. Permanent routines live in Settings; day overrides stay independent of subsequent template edits.
+- **Settings → Activity reminders** chooses at-start or 5/10/15/30-minute advance alerts and lock-screen detail visibility. Activity/meal notifications have Start now/Start dinner, Skip and Change time. A single start event avoids an extra alert at the start boundary. Start and Skip target stable IDs in a private receiver; Change time opens a directly launched, unlock-required time picker, validates times/overlaps and changes only that date.
+- Lock-screen visibility and action authentication respect Android and device policy. The app requests no keyguard bypass, overlay or extra lock-screen permission. Phone notification permission, lock-screen notification settings and exact-alarm access still affect delivery. Hardware/Origin OS behaviour requires a real-device check.
+- Recorded/started work, completed meals and date-specific to-dos remain saved. Rebuilding a routine keeps stable IDs and linked work; stale notification clicks and concurrent day-editor saves cannot overwrite changed/completed activities. Deleting an activity from a day unlinks its to-dos but keeps them on that day.
+
+## Optional in-app meal AI
 
 - **Life → Meal planner → Use AI → Generate with AI** calls Gemini through Firebase AI Logic. The configured text model is `gemini-3.5-flash-lite` on the project's Spark/no-billing setup. Free quota and model availability are controlled by Google.
 - Requests start only after a user tap. Android configuration is loaded lazily, App Check with Play Integrity is installed before AI requests, and the Firebase startup provider is removed. Token auto-refresh and default Firebase data collection are disabled; no Analytics or Crashlytics SDK is included.
@@ -52,7 +62,7 @@ GitHub Actions runs logic and Android UI tests, lint and release compilation on 
 ## First run
 
 1. Enter your name; optionally enable a chosen bedtime and wake-up time.
-2. In Plan, add your own activities. New dates stay empty unless you add repeats. Reusable templates are optional. Existing dates are not erased by an update; Life → Planning preferences offers an explicit reset of today’s unfinished activities.
+2. Set optional Meal times and create regular routines in Profile → Settings → Schedules. Assign weekdays or choose a schedule manually from Today. Use Plan → Edit/+ for date-only changes; new dates stay empty until you enable meals or choose activities/routines. Existing dates are not erased by an update.
 3. Mark up to three daily essentials.
 4. In Settings → Sleep schedule & allowed apps, select the apps available at bedtime. Phone, contacts, alarms, system settings, and emergency services are exempt.
 5. Enable notifications and precise alerts for timely reminders.

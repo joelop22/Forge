@@ -86,6 +86,18 @@ public class MainActivity extends Activity {
       startActivity(new Intent(this, SleepActivity.class));
     }
     String route = getIntent().getStringExtra("route");
+    if (!routeOpened && ("activity".equals(route) || "activityTime".equals(route))) {
+      routeOpened = true;
+      String date = getIntent().getStringExtra("date"), id = getIntent().getStringExtra("blockId");
+      if ("activityTime".equals(route))
+        ScheduleUi.changeTime(
+            this,
+            date,
+            id,
+            getIntent().getIntExtra("expectedStart", -1),
+            getIntent().getIntExtra("notificationId", 0));
+      else if (date != null && id != null) openActivity(date, id);
+    }
     if (!routeOpened && ("outing".equals(route) || "review".equals(route))) {
       routeOpened = true;
       if ("outing".equals(route)) extendOuting();
@@ -259,8 +271,16 @@ public class MainActivity extends Activity {
     Ui.space(body, 16);
     LinearLayout heading = Ui.row(this);
     Ui.grow(heading, Ui.bold(this, title, 29, Ui.TEXT));
-    if (tab == 1) heading.addView(Ui.action(this, "+", () -> taskEditor(selectedDate, null, null)));
-    else if (tab == 0) heading.addView(Ui.action(this, "•••", this::dayActions));
+    if (tab == 1) {
+      TextView editDay =
+          Ui.action(this, "Edit", () -> ScheduleUi.editDay(this, selectedDate, false));
+      editDay.setTag("edit_day_plan");
+      heading.addView(editDay);
+      TextView add = Ui.action(this, "+", () -> ScheduleUi.editDay(this, selectedDate, true));
+      add.setContentDescription("New activity");
+      add.setTag("new_day_activity");
+      heading.addView(add);
+    } else if (tab == 0) heading.addView(Ui.action(this, "•••", this::dayActions));
     body.addView(heading);
     if (!subtitle.isEmpty()) {
       TextView sub = Ui.text(this, subtitle, 14, Ui.MUTED);
@@ -277,6 +297,13 @@ public class MainActivity extends Activity {
     header(
         "Today",
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)));
+    TextView scheduleChoice =
+        Ui.action(
+            this,
+            Engine.day(data, LocalDate.now()).optString("routine", "Your plan") + " ▾",
+            () -> ScheduleUi.choose(this, LocalDate.now()));
+    scheduleChoice.setTag("today_schedule");
+    body.addView(scheduleChoice);
     if (Engine.outing(data, System.currentTimeMillis())) {
       JSONObject o = Engine.object(data, "outing");
       LinearLayout p = Ui.glassPanel(this);
@@ -313,7 +340,7 @@ public class MainActivity extends Activity {
                 empty ? "Add an activity" : "Review day",
                 true,
                 () -> {
-                  if (empty) taskEditor(LocalDate.now(), null, null);
+                  if (empty) ScheduleUi.editDay(this, LocalDate.now(), true);
                   else review();
                 }));
         Ui.addPanel(body, p);
@@ -416,9 +443,29 @@ public class MainActivity extends Activity {
                 + Engine.time(t.optInt("start") + t.optInt("duration")),
             11,
             Ui.MINT));
-    top.addView(Ui.action(this, "•••", () -> taskDetails(taskDate, t.optString("id"))));
+    top.addView(Ui.action(this, "•••", () -> openActivity(taskDate, t.optString("id"))));
     p.addView(top);
-    p.addView(Ui.bold(this, t.optString("title"), 25, Ui.TEXT));
+    TextView activityTitle = Ui.bold(this, t.optString("title"), 25, Ui.TEXT);
+    activityTitle.setOnClickListener(v -> openActivity(taskDate, t.optString("id")));
+    p.addView(activityTitle);
+    p.setOnClickListener(v -> openActivity(taskDate, t.optString("id")));
+    String mealSlot = Schedules.slot(t);
+    if (!mealSlot.isEmpty()) {
+      JSONObject meal = Meals.saved(data, LocalDate.parse(taskDate), mealSlot);
+      p.addView(
+          Ui.text(
+              this, meal == null ? "Choose what to eat" : meal.optString("title"), 16, Ui.MUTED));
+      p.addView(
+          Ui.button(
+              this,
+              "View meal plan",
+              true,
+              () -> MealUi.details(this, LocalDate.parse(taskDate), mealSlot)));
+      if (Engine.actionable(t))
+        p.addView(Ui.action(this, "Mark finished", () -> finishTask(taskDate, t.optString("id"))));
+      Ui.addPanel(body, p);
+      return;
+    }
     Ui.space(p, 8);
     if (linked) {
       liveTimer = Ui.bold(this, "", 28, Ui.TEXT);
@@ -693,13 +740,12 @@ public class MainActivity extends Activity {
     body.addView(week);
     Ui.space(body, 16);
     JSONObject today = Engine.day(data, selectedDate);
-    LinearLayout controls = Ui.row(this);
-    Ui.grow(
-        controls,
-        Ui.button(this, today.optString("routine", "Workday") + " ▾", false, this::chooseRoutine));
-    TextView adjust = Ui.action(this, "Adjust day", this::planActions);
-    controls.addView(adjust);
-    body.addView(controls);
+    body.addView(
+        Ui.text(
+            this,
+            today.optString("routine", "Your plan") + " · Edit this date using Edit above",
+            13,
+            Ui.MUTED));
     body.addView(
         Ui.action(
             this,
@@ -710,7 +756,7 @@ public class MainActivity extends Activity {
       body.addView(
           Ui.text(
               this,
-              "No activities yet. Tap + to build this day, or choose an optional routine template.",
+              "No activities yet. Tap + to build this day. Manage regular schedules in Settings.",
               14,
               Ui.MUTED));
     if (today.optBoolean("adjusted")) {
@@ -759,7 +805,7 @@ public class MainActivity extends Activity {
         if (todoCount > 0) desc += " · " + todoCount + " to-dos";
         info.addView(Ui.text(this, desc, 12, Ui.MUTED));
         Ui.grow(row, info);
-        row.setOnClickListener(v -> taskDetails(selectedDate.toString(), task.optString("id")));
+        row.setOnClickListener(v -> openActivity(selectedDate.toString(), task.optString("id")));
         body.addView(row);
       }
     Ui.space(body, 8);
@@ -779,7 +825,7 @@ public class MainActivity extends Activity {
             12,
             Ui.MUTED));
     Ui.grow(night, info);
-    night.setOnClickListener(v -> sleepSettings());
+    night.setContentDescription("Sleep schedule · manage in Settings");
     body.addView(night);
   }
 
@@ -955,79 +1001,6 @@ public class MainActivity extends Activity {
                 if (g.optString("id").equals(goal))
                   p.addView(Ui.text(this, "Goal: " + g.optString("title"), 14, Ui.MINT));
               }
-              Ui.space(p, 14);
-              p.addView(
-                  Ui.button(
-                      this,
-                      "Edit activity",
-                      false,
-                      () -> {
-                        dialog[0].dismiss();
-                        taskEditor(LocalDate.parse(date), t, null);
-                      }));
-              if (!Engine.actionable(t)) {
-                p.addView(
-                    Ui.text(
-                        this,
-                        "This activity’s recorded outcome is kept in your history.",
-                        13,
-                        Ui.MUTED));
-                return;
-              }
-              p.addView(
-                  Ui.action(
-                      this,
-                      "Move to tomorrow",
-                      () ->
-                          reason(
-                              "Move activity",
-                              r -> {
-                                dialog[0].dismiss();
-                                edit(
-                                    d ->
-                                        Engine.moveTomorrow(
-                                            d,
-                                            Engine.findTask(d, date, id),
-                                            LocalDate.parse(date),
-                                            r,
-                                            System.currentTimeMillis()));
-                              })));
-              p.addView(
-                  Ui.action(
-                      this,
-                      "Excuse / skip activity",
-                      () ->
-                          reason(
-                              "Reason for skipping",
-                              r -> {
-                                dialog[0].dismiss();
-                                edit(
-                                    d -> {
-                                      if (id.equals(Engine.object(d, "focus").optString("taskId")))
-                                        Engine.settleFocus(d, System.currentTimeMillis());
-                                      JSONObject x = Engine.findTask(d, date, id);
-                                      Engine.put(x, "status", "excused");
-                                      Engine.put(x, "reason", r);
-                                      Engine.put(
-                                          Engine.day(d, LocalDate.parse(date)), "adjusted", true);
-                                      Engine.history(
-                                          d,
-                                          "Excused: " + x.optString("title") + " · " + r,
-                                          System.currentTimeMillis());
-                                    });
-                              })));
-              p.addView(
-                  Ui.action(
-                      this,
-                      "Take a 5-minute break",
-                      () -> {
-                        dialog[0].dismiss();
-                        edit(
-                            d -> {
-                              Engine.pauseFocus(d, System.currentTimeMillis());
-                              Engine.put(d, "breakUntil", System.currentTimeMillis() + 300000);
-                            });
-                      }));
             });
   }
 
@@ -1129,6 +1102,9 @@ public class MainActivity extends Activity {
                                               ? Engine.array(Engine.day(d, date), "tasks")
                                               : Engine.object(d, "routines").optJSONArray(routine);
                                       replaceTask(list, candidate);
+                                      if (routine == null)
+                                        Engine.put(Engine.day(d, date), "dayEdited", true);
+                                      else Schedules.changed(d);
                                       Engine.history(
                                           d,
                                           "Saved activity: "
@@ -1180,95 +1156,18 @@ public class MainActivity extends Activity {
   }
 
   private void chooseRoutine() {
-    String[] names = Engine.keys(Engine.object(data, "routines")).toArray(new String[0]);
-    Arrays.sort(names);
-    new AlertDialog.Builder(this)
-        .setTitle("Use a routine")
-        .setItems(
-            names,
-            (di, which) ->
-                Ui.confirm(
-                    this,
-                    "Use " + names[which] + "?",
-                    "Only pending activities are replaced. Completed, excused, rescheduled and"
-                        + " started activities remain in history.",
-                    () ->
-                        edit(
-                            d ->
-                                Engine.applyRoutine(
-                                    d, selectedDate, names[which], System.currentTimeMillis()))))
-        .show();
+    ScheduleUi.choose(this, selectedDate);
   }
 
   private void routines() {
-    Ui.sheet(
-        this,
-        "Reusable routines",
-        p -> {
-          String[] names =
-              Engine.keys(Engine.object(Store.read(this), "routines")).toArray(new String[0]);
-          Arrays.sort(names);
-          for (String name : names)
-            p.addView(Ui.button(this, name, false, () -> routineDetails(name)));
-          Ui.space(p, 12);
-          EditText name = Ui.input(this, "New routine name", "");
-          p.addView(name);
-          p.addView(
-              Ui.action(
-                  this,
-                  "Create empty routine",
-                  () -> {
-                    String n = name.getText().toString().trim();
-                    if (n.isEmpty() || Engine.object(Store.read(this), "routines").has(n)) {
-                      Ui.toast(this, "Enter a new routine name.");
-                      return;
-                    }
-                    edit(d -> Engine.put(Engine.object(d, "routines"), n, new JSONArray()));
-                    routineDetails(n);
-                  }));
-        });
+    ScheduleUi.schedules(this);
   }
 
-  private void routineDetails(String name) {
-    Ui.sheet(
-        this,
-        name,
-        p -> {
-          JSONArray a = Engine.object(Store.read(this), "routines").optJSONArray(name);
-          if (a != null)
-            for (int i = 0; i < a.length(); i++) {
-              JSONObject t = a.optJSONObject(i);
-              LinearLayout r = Ui.row(this);
-              Ui.grow(
-                  r,
-                  Ui.action(
-                      this,
-                      Engine.time(t.optInt("start")) + " · " + t.optString("title"),
-                      () -> taskEditor(selectedDate, t, name)));
-              r.addView(
-                  Ui.action(
-                      this,
-                      "Remove",
-                      () ->
-                          Ui.confirm(
-                              this,
-                              "Remove template activity?",
-                              "Existing daily history stays saved.",
-                              () ->
-                                  edit(
-                                      d -> {
-                                        JSONArray x =
-                                            Engine.object(d, "routines").optJSONArray(name);
-                                        for (int k = x.length() - 1; k >= 0; k--)
-                                          if (x.optJSONObject(k)
-                                              .optString("id")
-                                              .equals(t.optString("id"))) x.remove(k);
-                                      }))));
-              p.addView(r);
-            }
-          p.addView(
-              Ui.button(this, "+ Add activity", true, () -> taskEditor(selectedDate, null, name)));
-        });
+  private void openActivity(String date, String id) {
+    JSONObject t = Engine.findTask(Store.read(this), date, id);
+    String slot = Schedules.slot(t);
+    if (!slot.isEmpty()) MealUi.details(this, LocalDate.parse(date), slot);
+    else taskDetails(date, id);
   }
 
   private void rules() {
@@ -2473,8 +2372,13 @@ public class MainActivity extends Activity {
         "Settings",
         p -> {
           p.addView(
-              Ui.text(this, "FORGE 1.3.0 · Native Android · Optional online AI", 13, Ui.MUTED));
+              Ui.text(this, "FORGE 1.4.0 · Native Android · Optional online AI", 13, Ui.MUTED));
           p.addView(Ui.action(this, "Appearance", this::appearance));
+          p.addView(Ui.button(this, "Schedules", false, () -> ScheduleUi.schedules(this)));
+          p.addView(Ui.button(this, "Meal times", false, () -> ScheduleUi.mealTimes(this)));
+          p.addView(
+              Ui.button(
+                  this, "Activity reminders", false, () -> ScheduleUi.reminderSettings(this)));
           Ui.space(p, 12);
           p.addView(Ui.button(this, "Sleep schedule & allowed apps", false, this::sleepSettings));
           Ui.space(p, 10);

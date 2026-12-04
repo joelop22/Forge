@@ -181,6 +181,8 @@ Dinner|Chicken vegetable soup & chapati|2|Mixed|35|2|chicken,mixed vegetables,wh
         || meal.optString("title").trim().isEmpty()
         || meal.optString("title").length() > 160)
       throw new IllegalArgumentException("Enter a meal name up to 160 characters.");
+    if (meal.optString("notes").length() > 2000)
+      throw new IllegalArgumentException("Keep preparation notes under 2000 characters.");
     if (meal.optJSONArray("ingredients") == null || meal.optJSONArray("ingredients").length() > 40)
       throw new IllegalArgumentException("Invalid ingredient list.");
     JSONArray ingredients = meal.optJSONArray("ingredients");
@@ -212,6 +214,12 @@ Dinner|Chicken vegetable soup & chapati|2|Mixed|35|2|chicken,mixed vegetables,wh
     JSONObject m = saved(d, date, slot);
     if (m == null) throw new IllegalArgumentException("Save a meal first.");
     JSONObject old = Engine.findTask(d, date.toString(), m.optString("activityId"));
+    if (old == null)
+      for (JSONObject b : Engine.tasks(d, date))
+        if (slot.equals(Schedules.slot(b))) {
+          old = b;
+          break;
+        }
     JSONObject t =
         old == null
             ? Engine.task(slot + " · " + m.optString("title"), start, duration, false)
@@ -220,6 +228,7 @@ Dinner|Chicken vegetable soup & chapati|2|Mixed|35|2|chicken,mixed vegetables,wh
       throw new IllegalArgumentException("This meal activity is already completed.");
     Engine.put(t, "start", start);
     Engine.put(t, "duration", duration);
+    Engine.put(t, "mealSlot", slot);
     Engine.validateTask(t);
     JSONArray a = Engine.array(Engine.day(d, date), "tasks");
     if (old == null) a.put(t);
@@ -233,6 +242,7 @@ Dinner|Chicken vegetable soup & chapati|2|Mixed|35|2|chicken,mixed vegetables,wh
           }
         }
     Engine.put(m, "activityId", t.optString("id"));
+    if (d.optInt("scheduleVersion") >= 1) Engine.put(Engine.day(d, date), "dayEdited", true);
   }
 
   static Map<String, Integer> shopping(JSONObject d, LocalDate from, int days) {
