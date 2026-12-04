@@ -1,0 +1,20 @@
+<resources>
+    <style name="ForgeTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#B9E4C9</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">#101211</item>
+        <item name="android:statusBarColor">#101211</item>
+        <item name="android:navigationBarColor">#101211</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <string name="app_name">FORGE</string>
+    <string name="widget_day">Your day, with direction</string>
+    <string name="widget_next">Your next action</string>
+    <string name="widget_open">Open</string>
+    <string name="widget_schedule">Schedule</string>
+    <string name="widget_play">▶</string>
+    <string name="widget_toggle">Start or pause</string>
+    <string name="guard_description">Applies only the bedtime, focus and app-time rules you choose. FORGE uses app-change events to identify the foreground app and open your allowed-app screen when needed. It does not read screen text, messages, passwords or call content. Calling, system settings and Emergency Exit remain available. You can disable this service at any time.</string>
+</resources>

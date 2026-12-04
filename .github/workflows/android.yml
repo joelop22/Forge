@@ -1,0 +1,44 @@
+name: Build FORGE APK
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore optional personal signing key
+        env:
+          FORGE_SIGNING_KEY: ${{ secrets.FORGE_SIGNING_KEY }}
+        run: |
+          if [ -n "$FORGE_SIGNING_KEY" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$FORGE_SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+          fi
+      - name: Test and build
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FORGE-1.0.0-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html

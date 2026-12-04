@@ -1,0 +1,82 @@
+# FORGE
+
+A lightweight, offline Android day planner with daily essentials, weekly rules, focus sessions, flexible day exceptions, bedtime app restrictions, and two native home-screen widgets.
+
+## Build
+
+Requirements: JDK 17+, Android SDK platform 35 and build tools 35.0.0.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+Open the project in Android Studio, or push it to `joelop22/Forge` to run the included GitHub Actions build. In GitHub, open **Actions → Build FORGE APK → latest successful run → FORGE-1.0.0-APK**. Download and extract the artifact ZIP, then install the APK.
+
+This is a signed personal development build. Android requires APKs to be signed even for private installations. Keep the original development signing key to install future updates without uninstalling. To reuse that key on GitHub Actions, optionally add its base64 bytes as repository secret `FORGE_SIGNING_KEY`. Without it, a clean build runner creates a new development key. Never commit signing keys to this repository.
+
+## First run
+
+1. Enter your name, bedtime, and wake-up time.
+2. In Schedule, edit the sample Workday and Weekend routines to match your actual work hours. Sample tasks are editable starting points, not personalized obligations.
+3. Mark up to three daily essentials.
+4. In Settings → Sleep schedule & allowed apps, select the apps available at bedtime. Phone, contacts, alarms, system settings, and emergency services are exempt.
+5. Enable notifications and precise alerts for timely reminders.
+6. To restrict other apps, read the separate app-guard disclosure and enable FORGE's accessibility service. A sideloaded APK may require Android App info → three-dot menu → Allow restricted settings first. The exact location varies by phone.
+7. Optionally enable usage access for daily app-minute limits. Manual habit and food logs do not need this permission.
+8. Long-press your Android home screen → Widgets → FORGE. Choose the main or compact widget.
+
+## Features
+
+- Today screen with current task, true session state, next activity, and daily essentials.
+- Date-specific schedules, duration/overlap validation, editable reusable routines, recurring custom tasks, and committed-plan history.
+- Focus timer with pause/resume, five-minute small steps, checklists, planned breaks, and goal links.
+- Weekly/daily maximum-use rules, minimum-day goals, allowance history and correction.
+- Optional daily screen-time rules for selected apps, based on Android usage events.
+- Personal goals, milestones, and separate recorded effort/completion totals.
+- Morning checklist, evening review, weekly review, and ideas inbox.
+- Outing preview: move, excuse, keep, or shorten affected activities. Cross-midnight outings are supported.
+- Outing exceptions do not automatically change weekly rules or the usual bedtime. A one-night bedtime change is a separate choice.
+- Recovery-plan preview and low-energy day; no false task completion or punishment for an adjusted day.
+- Scheduled Sleep Mode and a normal-sized allowed-app launcher: 48sp clock, 36dp app icons, 48dp Emergency Exit control in the corner.
+- Incoming and outgoing calls, dial pad, contacts, and normal Phone-app functionality remain available. FORGE does not replace the dialer.
+- Immediate Emergency Exit pauses every FORGE restriction for 15 minutes, with an extension action and no discipline penalty. It does not bypass Android's lock screen.
+- Full-size and compact resizable native widgets. Widget actions use saved task IDs and persistent data so stale clicks cannot complete a different task.
+- Manual JSON backup/restore with validation; no account, advertising, analytics, or internet permission.
+
+## Android restriction behaviour
+
+The opt-in accessibility service receives **package-level window-change events only**. It cannot retrieve window contents or perform gestures. When an app violates a configured rule, it opens FORGE's allowed-app screen. This is a self-discipline guard, not enterprise app suspension, an OS lock, or tamper-proof parental control. You can disable the service, change settings, or uninstall the app.
+
+- Rules are evaluated at app changes and periodically while the guard is alive. OEM battery management can delay or stop background components; test the guard on the actual phone.
+- If accessibility is disabled, the launcher can still be previewed and used, but it cannot block other apps.
+- Notification and exact-alarm permissions are optional. Without exact-alarm access, reminders may be delayed. Without notifications, reminder messages are not shown.
+- The app does not enable Do Not Disturb, change ringer settings, terminate Spotify, read calls, read contacts, or access message content.
+- Allowed apps are allowed in full. WhatsApp Status/Channels and websites inside allowed browsers are not separately filtered.
+- Usage totals are based on Android's reported app activity. Multi-window and manufacturer event reporting can affect accuracy. Daily limits are grouped across the selected apps and reset at the local calendar day.
+- Widget state refreshes on actions, schedule boundaries, and Android's periodic refresh. It does not wake the phone every second; a running widget session shows its expected finish time.
+- Restoring data after a phone restart recalculates the schedule. Android force-stop can disable scheduled behaviour until the app is reopened.
+- Bedtime adherence is not measured sleep quality.
+
+## Privacy and data
+
+All data is stored in a single atomically committed app-private preferences document. Manual exports are unencrypted JSON selected through Android's document picker. Android cloud backup is disabled. The source contains no backend credentials or telemetry.
+
+## Structure
+
+- `Engine.java`: Android-independent schedule, focus, rule, recovery, and backup validation logic.
+- `Store.java`: atomic persistence shared by activities, widgets, and the guard.
+- `MainActivity.java`: Today, Schedule, Rules, Goals, Progress, settings, and day adjustments.
+- `SleepActivity.java`: compact allowed-app launcher and immediate exit.
+- `GuardService.java` / `Apps.java`: opt-in app guard, calling exemptions, app selection, optional usage measurement.
+- `Scheduler.java` / `ScheduleReceiver.java`: schedule-boundary reminders and rescheduling after boot/time changes.
+- `ForgeWidget.java` / `CompactWidget.java` / `ActionReceiver.java`: native widgets and ID-specific actions.
+
+The app uses Android platform views and Java 17, with no runtime UI libraries. This keeps installation size and memory overhead small. The repository builds as a normal Android Gradle project.
+
+## Verification
+
+Unit tests cover overnight/daytime schedules, selected sleep nights, one-night exceptions, immediate override expiry, weekly resets, distinct-day habits, paused/resumed focus, duplicate starts, small-step accounting, moving tasks, completed-task preservation, overnight outings, recovery previews, backup validation, and recurring weekdays.
+
+Real-device checks are still required for iQOO/Origin OS background behaviour, incoming calls, and installed third-party apps. An emulator cannot establish reliability on that device.
