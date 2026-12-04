@@ -52,7 +52,7 @@ Dinner|Chicken vegetable soup & chapati|2|Mixed|35|2|chicken,mixed vegetables,wh
   static List<JSONObject> catalog() {
     List<JSONObject> out = new ArrayList<>();
     int n = 0;
-    for (String line : DATA.strip().split("\\n")) {
+    for (String line : DATA.trim().split("\\n")) {
       String[] v = line.split("\\|", -1);
       out.add(
           Engine.obj(
@@ -146,7 +146,7 @@ Dinner|Chicken vegetable soup & chapati|2|Mixed|35|2|chicken,mixed vegetables,wh
       JSONObject day = Engine.obj("date", date.toString());
       for (String slot : SLOTS) {
         List<JSONObject> choices = suggestions(prefs, slot, date, used.get(slot));
-        if (choices.isEmpty()) choices = suggestions(prefs, slot, date, Set.of());
+        if (choices.isEmpty()) choices = suggestions(prefs, slot, date, Collections.emptySet());
         if (choices.isEmpty())
           throw new IllegalArgumentException(
               "No "

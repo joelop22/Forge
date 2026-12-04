@@ -37,7 +37,7 @@ public class PlannerTest {
     assertTrue(Engine.tasks(d, date.plusDays(1)).isEmpty());
     assertFalse(d.optBoolean("sleepEnabled"));
     assertEquals("Your plan", Engine.day(d, date).optString("routine"));
-    assertFalse(Engine.object(d, "routines").isEmpty());
+    assertTrue(Engine.object(d, "routines").length() > 0);
   }
 
   @Test

@@ -250,6 +250,9 @@ final class Planner {
   }
 
   static void restart(JSONObject d, LocalDate today, long now) {
+    JSONObject f = Engine.object(d, "focus");
+    if (!f.optString("date").isEmpty() && LocalDate.parse(f.optString("date")).isBefore(today))
+      Engine.settleFocus(d, now);
     for (JSONObject t : new ArrayList<>(todos(d, null, null, false)))
       if (!t.optString("date").isEmpty() && LocalDate.parse(t.optString("date")).isBefore(today))
         move(d, t.optString("id"), "", now);

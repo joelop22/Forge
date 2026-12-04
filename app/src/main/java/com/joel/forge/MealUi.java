@@ -42,6 +42,12 @@ final class MealUi {
                         + rule.optString("period"),
                     13,
                     Ui.MUTED));
+          p.addView(
+              Ui.text(
+                  a,
+                  "Cooking estimates assume ready batter or pre-cooked beans where needed.",
+                  12,
+                  Ui.MUTED));
           for (String slot : Meals.SLOTS) {
             Ui.space(p, 16);
             Ui.label(p, slot.toUpperCase(Locale.ROOT));
@@ -258,7 +264,10 @@ final class MealUi {
   static void swap(MainActivity a, LocalDate date, String slot, JSONObject original) {
     List<JSONObject> choices =
         Meals.suggestions(
-            Meals.preferences(Store.read(a)), slot, date, Set.of(original.optString("id")));
+            Meals.preferences(Store.read(a)),
+            slot,
+            date,
+            Collections.singleton(original.optString("id")));
     Ui.sheet(
         a,
         "Swap " + slot.toLowerCase(Locale.ROOT),

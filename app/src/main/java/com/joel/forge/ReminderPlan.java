@@ -168,7 +168,7 @@ final class ReminderPlan {
 
   static long next(JSONObject d, long now) {
     long next = Long.MAX_VALUE;
-    for (Event e : events(d, now)) next = Math.min(next, e.at <= now ? now + 2500 : e.at);
+    for (Event e : events(d, now)) next = Math.min(next, Math.max(now + 2500, e.at));
     return next;
   }
 
