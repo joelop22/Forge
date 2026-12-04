@@ -21,6 +21,7 @@ import org.json.*;
 public class MainActivity extends Activity {
   private int tab = 0, lifePage = 0;
   private boolean showCompleted = false;
+  private LocalDate exceptionDate = LocalDate.now();
   private String renderedDate = "";
   private LocalDate selectedDate = LocalDate.now();
   private LinearLayout body;
@@ -108,6 +109,21 @@ public class MainActivity extends Activity {
     super.onDestroy();
   }
 
+  @Override
+  public void onBackPressed() {
+    if (tab == 2 && lifePage == 2) {
+      lifePage = 0;
+      render();
+      return;
+    }
+    if (tab != 0) {
+      tab = 0;
+      render();
+      return;
+    }
+    super.onBackPressed();
+  }
+
   private void edit(Consumer<JSONObject> action) {
     try {
       Store.edit(this, action);
@@ -171,7 +187,9 @@ public class MainActivity extends Activity {
       if (i == tab) item.setBackground(Ui.bg(Ui.SELECTED, 0, 28, this));
       item.addView(Ui.icon(this, icons[i], 21, i == tab ? Ui.ON_SELECTED : Ui.MUTED));
       Ui.space(item, 3);
-      item.addView(Ui.text(this, titles[i], 11, i == tab ? Ui.ON_SELECTED : Ui.MUTED));
+      TextView label = Ui.text(this, titles[i], 11, i == tab ? Ui.ON_SELECTED : Ui.MUTED);
+      label.setGravity(Gravity.CENTER);
+      item.addView(label);
       item.setTag("nav_" + titles[i].toLowerCase(Locale.ROOT));
       item.setSelected(i == tab);
       item.setContentDescription("Navigate to " + titles[i]);
@@ -571,7 +589,8 @@ public class MainActivity extends Activity {
     LinearLayout row = Ui.row(this);
     row.setMinimumHeight(Ui.dp(this, 48));
     row.addView(Ui.icon(this, icon, 20, Ui.MUTED));
-    TextView t = Ui.text(this, "   " + label, 15, Ui.TEXT);
+    TextView t = Ui.text(this, label, 15, Ui.TEXT);
+    Ui.pad(t, 12, 0, 0, 0);
     Ui.grow(row, t);
     row.addView(Ui.text(this, "›", 24, Ui.MUTED));
     row.setOnClickListener(v -> action.run());
@@ -623,6 +642,8 @@ public class MainActivity extends Activity {
               11,
               color));
       day.addView(Ui.bold(this, String.valueOf(date.getDayOfMonth()), 15, color));
+      for (int j = 0; j < day.getChildCount(); j++)
+        ((TextView) day.getChildAt(j)).setGravity(Gravity.CENTER);
       day.setMinimumHeight(Ui.dp(this, 54));
       day.setTag("day_" + date);
       day.setContentDescription(date.toString());
@@ -736,6 +757,13 @@ public class MainActivity extends Activity {
               "Choose another date"
             },
             (dialog, i) -> {
+              if ((i == 1 || i == 2) && !selectedDate.equals(LocalDate.now())) {
+                Ui.toast(
+                    this,
+                    "Recovery and low-energy plans apply to today. Choose a routine for this date"
+                        + " instead.");
+                return;
+              }
               if (i == 0) exception();
               else if (i == 1) recovery();
               else if (i == 2) lowEnergy();
@@ -2010,11 +2038,13 @@ public class MainActivity extends Activity {
   }
 
   private void exception() {
+    exceptionDate = tab == 1 ? selectedDate : LocalDate.now();
     final Dialog[] dialog = new Dialog[1];
     dialog[0] =
         Ui.sheet(
             this,
-            "Plans changed",
+            "Plans changed · "
+                + exceptionDate.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)),
             p -> {
               p.addView(
                   Ui.text(
@@ -2074,7 +2104,7 @@ public class MainActivity extends Activity {
   }
 
   private void exceptionPreview(int start, int end, String reason) {
-    LocalDate date = LocalDate.now();
+    LocalDate date = exceptionDate;
     JSONObject snapshot = Store.read(this);
     List<JSONObject> affected = Engine.affected(snapshot, date, start, Math.min(1440, end));
     if (end > 1440) affected.addAll(Engine.affected(snapshot, date.plusDays(1), 0, end - 1440));

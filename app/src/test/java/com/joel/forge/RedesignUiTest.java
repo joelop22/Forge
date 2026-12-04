@@ -101,6 +101,11 @@ public class RedesignUiTest {
     ViewGroup capsule = (ViewGroup) tagged(a, "capsule_navigation");
     assertEquals(3, capsule.getChildCount());
     assertTrue(capsule.getWidth() <= 320);
+    for (int i = 0; i < capsule.getChildCount(); i++) {
+      ViewGroup item = (ViewGroup) capsule.getChildAt(i);
+      TextView label = (TextView) item.getChildAt(item.getChildCount() - 1);
+      assertEquals(Gravity.CENTER_HORIZONTAL, label.getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK);
+    }
     assertNotNull(tagged(a, "focus_primary"));
     assertEquals("Start focus", ((TextView) tagged(a, "focus_primary")).getText().toString());
     tagged(a, "nav_plan").performClick();
@@ -111,6 +116,9 @@ public class RedesignUiTest {
     assertNotNull(text(root(a), "Ideas inbox"));
     tagged(a, "life_goals").performClick();
     assertNotNull(text(root(a), "+ New goal"));
+    a.onBackPressed();
+    assertNotNull(tagged(a, "focus_primary"));
+    assertFalse(a.isFinishing());
   }
 
   @Test
