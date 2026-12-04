@@ -482,15 +482,101 @@ final class MealUi {
   static void ai(MainActivity a, LocalDate date) {
     Ui.sheet(
         a,
+        "AI meal ideas",
+        p -> {
+          p.addView(Ui.bold(a, "A plan you can review.", 22, Ui.TEXT));
+          p.addView(
+              Ui.text(
+                  a,
+                  "Generate breakfast, lunch and dinner ideas with Gemini. Nothing changes until"
+                      + " you review and save the result.",
+                  14,
+                  Ui.MUTED));
+          Ui.space(p, 16);
+          Spinner days = Ui.select(p, "PLAN LENGTH", new String[] {"One day", "Seven days"}, 0);
+          p.addView(
+              Ui.text(
+                  a,
+                  "Uses your food choice, cuisine, budget style, cooking time and plan dates. Your"
+                      + " name, health details, ingredient exclusions, tasks and saved history are"
+                      + " not sent. Exclusions are checked locally; review all ingredients"
+                      + " yourself.",
+                  12,
+                  Ui.MUTED));
+          Ui.space(p, 12);
+          p.addView(
+              Ui.text(
+                  a,
+                  "Internet and Google app verification are required. Free usage has limits, and"
+                      + " Google may use prompts and responses to improve its products.",
+                  12,
+                  Ui.MUTED));
+          TextView generate =
+              Ui.button(
+                  a,
+                  "Generate with AI",
+                  true,
+                  () -> {
+                    if (MealAi.running(a)) {
+                      Ui.toast(a, "A meal request is already running.");
+                      return;
+                    }
+                    JSONObject prefs = Engine.copy(Meals.preferences(Store.read(a)));
+                    int count = days.getSelectedItemPosition() == 0 ? 1 : 7;
+                    AlertDialog progress =
+                        new AlertDialog.Builder(a)
+                            .setTitle("Creating meal ideas…")
+                            .setMessage(
+                                "This may take a moment. You can cancel without changing your saved"
+                                    + " meals.")
+                            .setNegativeButton("Cancel", (d, w) -> MealAi.cancel(a))
+                            .create();
+                    progress.setOnCancelListener(d -> MealAi.cancel(a));
+                    progress.setOnDismissListener(d -> MealAi.cancel(a));
+                    progress.show();
+                    MealAi.generate(
+                        a,
+                        prefs,
+                        date,
+                        count,
+                        progress::dismiss,
+                        draft -> {
+                          Ui.closeDialogs(a);
+                          preview(a, draft, date);
+                        },
+                        message ->
+                            new AlertDialog.Builder(a)
+                                .setTitle("AI meal ideas unavailable")
+                                .setMessage(message)
+                                .setPositiveButton(
+                                    "Offline suggestions", (d, w) -> draft(a, date, count))
+                                .setNegativeButton("Close", null)
+                                .show());
+                  });
+          generate.setTag("generate_ai_meals");
+          p.addView(generate);
+          p.addView(Ui.action(a, "Food preferences", () -> preferences(a, date)));
+          p.addView(
+              Ui.action(
+                  a,
+                  "Use offline suggestions",
+                  () -> draft(a, date, days.getSelectedItemPosition() == 0 ? 1 : 7)));
+          p.addView(Ui.action(a, "Browser copy / paste alternative", () -> manualAi(a, date)));
+        });
+  }
+
+  static void manualAi(MainActivity a, LocalDate date) {
+    Ui.sheet(
+        a,
         "AI meal ideas · optional",
         p -> {
           p.addView(Ui.bold(a, "Use your free AI account", 21, Ui.TEXT));
           p.addView(
               Ui.text(
                   a,
-                  "Automatic in-app AI is not connected. You can copy a structured request, use"
-                      + " Gemini in your browser, and paste its JSON answer below. Your Gemini"
-                      + " account’s availability and limits apply.",
+                  "As an alternative to in-app generation, copy a structured request, use Gemini in"
+                      + " your browser, and paste its JSON answer below. Your Gemini account’s"
+                      + " availability and limits apply.",
                   14,
                   Ui.MUTED));
           p.addView(

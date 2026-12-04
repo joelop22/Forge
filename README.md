@@ -2,7 +2,17 @@
 
 A lightweight, offline Android day planner with daily essentials, weekly rules, focus sessions, flexible day exceptions, bedtime app restrictions, and two native home-screen widgets.
 
-## Version 1.2 — your plan, your tasks
+## Version 1.3 — optional in-app meal AI
+
+- **Life → Meal planner → Use AI → Generate with AI** calls Gemini through Firebase AI Logic. The configured text model is `gemini-3.5-flash-lite` on the project's Spark/no-billing setup. Free quota and model availability are controlled by Google.
+- Requests start only after a user tap. Android configuration is loaded lazily, App Check with Play Integrity is installed before AI requests, and the Firebase startup provider is removed. Token auto-refresh and default Firebase data collection are disabled; no Analytics or Crashlytics SDK is included.
+- Prompts include generic food choice, cuisine, relative budget style, cooking time and requested dates. Names, health details, ingredient exclusions, pantry contents, timetable and history are not sent. Exclusions and dietary checks run locally on the response, and users must still review all ingredients.
+- One-day/seven-day JSON drafts are validated before preview. A successful response never writes a meal or timetable activity by itself. The user explicitly saves the reviewed meal plan and separately chooses meal times.
+- Cancellation, activity destruction, a 75-second timeout, invalid responses, quota, network and device-verification failures leave saved data unchanged. Offline collection and browser copy/paste remain available.
+- The public `firebase_client.json` is an unconfigured placeholder. Private Firebase client configuration is inserted only into the personal APK after CI, before alignment/signing. No configured APK or client key is uploaded to public Actions artifacts. Firebase AI Logic keeps its Gemini credential server-side, and App Check enforcement remains enabled. Do not replace this file with a service-account key or add the Generative Language API to a public client key's allowlist.
+- The project the private FORGE project was configured in Firebase: Spark, Gemini Developer API enabled, AI monitoring off, the original APK certificate registered, Play Integrity registration enabled for outside-Play distribution with device integrity required. A real, certified Android phone is required to establish whether attestation and live generation succeed; simulated responses only validate app behaviour.
+
+## User-owned planning
 
 - New dates start empty. Optional sample templates only apply when selected. Existing dates and explicitly recurring activities are preserved; bedtime is opt-in for new installs.
 - Independent dated to-dos, activity-linked checklists, quick Inbox capture, optional category, time estimate, deadline and reminder. No new task-breakdown feature.
@@ -11,7 +21,7 @@ A lightweight, offline Android day planner with daily essentials, weekly rules, 
 - Capacity/overlap warnings, configurable buffer, optional daily closing reminder, tomorrow’s top three and a history-preserving restart that parks older unfinished to-dos in Inbox.
 - Offline breakfast/lunch/dinner suggestions with Kerala/Indian/mixed cuisine preferences, vegetarian/egg/non-vegetarian choices, cooking-time and relative budget filters, ingredient exclusions and pantry ranking. Preview daily or weekly meals before saving. Meal times are explicitly added to Plan.
 - Individual swaps, manual meals, persistent ingredient shopping checklists and once-only treat-rule logging. No calorie prescription or medical nutrition service. Ingredient lists and allergen tags require user review.
-- Optional **Use AI** handoff copies a structured generic request and opens Gemini in the external browser; users paste the JSON response back for validation and review. This is not automatic in-app AI. No Firebase project was connected and there is no embedded API key or paid service. External account availability and quotas apply.
+- Optional in-app AI now generates reviewed meal drafts. The browser copy/paste handoff remains an alternative; external account limits apply to it.
 - Both widgets show an actionable next to-do and completion count when no focus timer is running; the main widget also has quick Add. Focus and bedtime controls are preserved.
 
 ## Visual design
@@ -66,7 +76,7 @@ GitHub Actions runs logic and Android UI tests, lint and release compilation on 
 - Incoming and outgoing calls, dial pad, contacts, and normal Phone-app functionality remain available. FORGE does not replace the dialer.
 - Immediate Emergency Exit pauses every FORGE restriction for 15 minutes, with an extension action and no discipline penalty. It does not bypass Android's lock screen.
 - Full-size and compact resizable native widgets. Widget actions use saved task IDs and persistent data so stale clicks cannot complete a different task.
-- Manual JSON backup/restore with validation; no account, advertising, analytics, or internet permission.
+- Manual JSON backup/restore with validation. Core planning needs no account or connection; optional AI uses internet. No advertising or analytics SDK.
 
 ## Android restriction behaviour
 
@@ -84,7 +94,7 @@ The opt-in accessibility service receives **package-level window-change events o
 
 ## Privacy and data
 
-All data is stored in a single atomically committed app-private preferences document. Manual exports are unencrypted JSON selected through Android's document picker. Android cloud backup is disabled. The source contains no backend credentials or telemetry. The optional AI handoff writes a generic request to the clipboard and opens an external browser only after a user tap; the app itself has no internet permission. It does not include names, health details, ingredient exclusions, pantry contents or timetable data. Review what you send to the external AI service; its terms apply.
+All data is stored in a single atomically committed app-private preferences document. Manual exports are unencrypted JSON selected through Android's document picker. Android cloud backup is disabled. The public source contains an unconfigured Firebase placeholder, with no client key, Gemini API key or service-account credential. Default Firebase data collection is disabled. The optional AI handoff writes a generic request to the clipboard and opens an external browser only after a user tap; the app has internet permission for optional AI generation. It does not include names, health details, ingredient exclusions, pantry contents or timetable data. Review what you send to the external AI service; its terms apply.
 
 ## Structure
 
@@ -92,6 +102,7 @@ All data is stored in a single atomically committed app-private preferences docu
 - `Store.java`: atomic persistence shared by activities, widgets, and the guard.
 - `Planner.java` / `PlannerUi.java`: independent to-dos, Inbox, priorities, planning capacity and restart.
 - `Meals.java` / `MealUi.java`: local collection, meal drafts, ingredient lists and reviewed AI import.
+- `MealAi.java` / `AiConfiguration.java`: lazy App Check-protected generation, bounded requests, cancellation and validated client identity.
 - `ReminderPlan.java` / `PlannerNotifications.java`: event ledger, checklist reminders and notification actions.
 - `MainActivity.java`: Today, Schedule, Rules, Goals, Progress, settings, and day adjustments.
 - `SleepActivity.java`: compact allowed-app launcher and immediate exit.
@@ -99,7 +110,7 @@ All data is stored in a single atomically committed app-private preferences docu
 - `Scheduler.java` / `ScheduleReceiver.java`: schedule-boundary reminders and rescheduling after boot/time changes.
 - `ForgeWidget.java` / `CompactWidget.java` / `ActionReceiver.java`: native widgets and ID-specific actions.
 
-The app uses Android platform views and Java 17, with no runtime UI libraries. This keeps installation size and memory overhead small. The repository builds as a normal Android Gradle project.
+The app uses Android platform views and Java 17, with no runtime UI framework. Optional AI adds Firebase, Play Integrity and their networking dependencies, so its APK is larger than the offline-only 1.2 build. The repository builds as a normal Android Gradle project.
 
 ## Verification
 

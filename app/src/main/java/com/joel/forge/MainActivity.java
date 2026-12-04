@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     handler.removeCallbacks(tick);
+    MealAi.cancel(this);
     Ui.closeDialogs(this);
     super.onDestroy();
   }
@@ -2471,7 +2472,8 @@ public class MainActivity extends Activity {
         this,
         "Settings",
         p -> {
-          p.addView(Ui.text(this, "FORGE 1.2.0 · Native Android · Offline planning", 13, Ui.MUTED));
+          p.addView(
+              Ui.text(this, "FORGE 1.3.0 · Native Android · Optional online AI", 13, Ui.MUTED));
           p.addView(Ui.action(this, "Appearance", this::appearance));
           Ui.space(p, 12);
           p.addView(Ui.button(this, "Sleep schedule & allowed apps", false, this::sleepSettings));
