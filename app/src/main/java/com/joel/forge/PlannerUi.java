@@ -203,6 +203,7 @@ final class PlannerUi {
                           Planner.validateTodo(t);
                           Ui.closeDialogs(a);
                           change(a, d -> Planner.save(d, t));
+                          if (!block.isEmpty()) reminderPermission(a);
                           Ui.toast(a, "To-do added");
                         } catch (IllegalArgumentException e) {
                           Ui.toast(a, e.getMessage());
@@ -374,6 +375,7 @@ final class PlannerUi {
                               () -> {
                                 dialog[0].dismiss();
                                 change(a, d -> Planner.save(d, t));
+                                if (reminder[0] > 0 || !block[0].isEmpty()) reminderPermission(a);
                                 Ui.toast(a, "To-do saved");
                               };
                           String warning = Planner.capacityWarning(Store.read(a), t);
@@ -779,6 +781,7 @@ final class PlannerUi {
                                 Engine.put(x, "closingEnabled", closing[0]);
                                 Engine.put(x, "closingMinute", minute[0]);
                               });
+                          if (closing[0]) reminderPermission(a);
                         } catch (NumberFormatException e) {
                           Ui.toast(a, "Choose a buffer from 0 to 120 minutes.");
                         }
@@ -817,5 +820,19 @@ final class PlannerUi {
                                     });
                               })));
             });
+  }
+
+  static void reminderPermission(MainActivity a) {
+    if (!Store.read(a).optBoolean("reminders", true)) {
+      Ui.toast(a, "Reminders are off. Enable them in Profile → Settings.");
+      return;
+    }
+    PlannerNotifications.channel(a);
+    if (android.os.Build.VERSION.SDK_INT >= 33
+        && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED)
+      a.requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 10);
+    else if (!a.getSystemService(NotificationManager.class).areNotificationsEnabled())
+      Ui.toast(a, "Notifications are disabled for FORGE. Enable them in phone settings.");
   }
 }

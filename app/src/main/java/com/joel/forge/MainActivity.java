@@ -1148,7 +1148,16 @@ public class MainActivity extends Activity {
                               && existing != null
                               && Store.read(this).optBoolean("strict")
                               && Engine.day(Store.read(this), date).optBoolean("committed"))
-                            reason("Why change the committed plan?", save);
+                            reason(
+                                "Why change the committed plan?",
+                                why -> {
+                                  String warning =
+                                      Planner.activityWarning(Store.read(this), date, candidate);
+                                  if (warning.isEmpty()) save.accept(why);
+                                  else
+                                    Ui.confirm(
+                                        this, "Check your plan", warning, () -> save.accept(why));
+                                });
                           else {
                             String warning =
                                 routine == null
