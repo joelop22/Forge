@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     render();
     handler.removeCallbacks(tick);
     handler.post(tick);
+    PlannerNotifications.dispatch(this, System.currentTimeMillis());
     Scheduler.schedule(this);
     data = Store.read(this);
     if (!data.optBoolean("onboarded") && !onboardingOpened) {
@@ -89,6 +90,28 @@ public class MainActivity extends Activity {
       routeOpened = true;
       if ("outing".equals(route)) extendOuting();
       else review();
+    }
+    if (!routeOpened
+        && ("todos".equals(route)
+            || "addTodo".equals(route)
+            || "closing".equals(route)
+            || "inbox".equals(route))) {
+      routeOpened = true;
+      if ("addTodo".equals(route)) PlannerUi.quickAdd(this, Engine.date(), "");
+      else if ("closing".equals(route)) review();
+      else if ("inbox".equals(route)) inbox();
+      else {
+        String target = getIntent().getStringExtra("todoId");
+        if (target != null && Planner.find(Store.read(this), target) != null)
+          PlannerUi.details(this, target);
+        else
+          PlannerUi.list(
+              this,
+              getIntent().getStringExtra("date") == null
+                  ? Engine.date()
+                  : getIntent().getStringExtra("date"),
+              getIntent().getStringExtra("blockId"));
+      }
     }
     if ("settings".equals(getIntent().getStringExtra("route")) && !routeOpened) {
       routeOpened = true;
@@ -279,10 +302,19 @@ public class MainActivity extends Activity {
       if (current != null) currentCard(current);
       else {
         LinearLayout p = Ui.glassPanel(this);
-        p.addView(Ui.bold(this, "Room to breathe.", 25, Ui.TEXT));
+        boolean empty = Engine.tasks(data, LocalDate.now()).isEmpty();
+        p.addView(Ui.bold(this, empty ? "Create your day." : "Room to breathe.", 25, Ui.TEXT));
         p.addView(Ui.text(this, "Review your day or plan what comes next.", 14, Ui.MUTED));
         Ui.space(p, 16);
-        p.addView(Ui.button(this, "Review day", true, this::review));
+        p.addView(
+            Ui.button(
+                this,
+                empty ? "Add an activity" : "Review day",
+                true,
+                () -> {
+                  if (empty) taskEditor(LocalDate.now(), null, null);
+                  else review();
+                }));
         Ui.addPanel(body, p);
       }
     }
@@ -299,6 +331,7 @@ public class MainActivity extends Activity {
       row.setOnClickListener(v -> taskDetails(Engine.date(), next.optString("id")));
       body.addView(row);
     }
+    PlannerUi.today(this, body);
     Ui.line(body);
     int[] counts = Engine.essentialCounts(data, LocalDate.now());
     LinearLayout title = Ui.row(this);
@@ -574,7 +607,9 @@ public class MainActivity extends Activity {
     else rules();
     Ui.space(body, 14);
     utilityRow("Weekly review", "progress", this::weeklyReview);
-    utilityRow("Ideas inbox", "rules", this::inbox);
+    utilityRow("Quick inbox", "rules", this::inbox);
+    utilityRow("Meal planner", "leaf", () -> MealUi.open(this, LocalDate.now()));
+    utilityRow("Planning preferences", "schedule", () -> PlannerUi.preferences(this));
     utilityRow(
         "Progress & history",
         "goals",
@@ -664,6 +699,19 @@ public class MainActivity extends Activity {
     TextView adjust = Ui.action(this, "Adjust day", this::planActions);
     controls.addView(adjust);
     body.addView(controls);
+    body.addView(
+        Ui.action(
+            this,
+            "To-dos for this day · "
+                + Planner.todos(data, selectedDate.toString(), null, false).size(),
+            () -> PlannerUi.list(this, selectedDate.toString(), null)));
+    if (Engine.tasks(data, selectedDate).isEmpty())
+      body.addView(
+          Ui.text(
+              this,
+              "No activities yet. Tap + to build this day, or choose an optional routine template.",
+              14,
+              Ui.MUTED));
     if (today.optBoolean("adjusted")) {
       Ui.space(body, 8);
       body.addView(Ui.text(this, "Adjusted day", 12, Ui.MINT));
@@ -705,6 +753,9 @@ public class MainActivity extends Activity {
             || (selectedDate.equals(LocalDate.now())
                 && task.optInt("start") + task.optInt("duration")
                     <= Engine.minute(LocalTime.now()))) desc += " · Missed";
+        int todoCount =
+            Planner.todos(data, selectedDate.toString(), task.optString("id"), false).size();
+        if (todoCount > 0) desc += " · " + todoCount + " to-dos";
         info.addView(Ui.text(this, desc, 12, Ui.MUTED));
         Ui.grow(row, info);
         row.setOnClickListener(v -> taskDetails(selectedDate.toString(), task.optString("id")));
@@ -834,6 +885,9 @@ public class MainActivity extends Activity {
                           + " minutes",
                       14,
                       Ui.MUTED));
+              p.addView(
+                  Ui.action(
+                      this, "To-dos for this activity", () -> PlannerUi.list(this, date, id)));
               Ui.space(p, 16);
               if (Engine.actionable(t)) {
                 Ui.buttons(
@@ -976,7 +1030,7 @@ public class MainActivity extends Activity {
             });
   }
 
-  private void taskEditor(LocalDate date, JSONObject existing, String routine) {
+  void taskEditor(LocalDate date, JSONObject existing, String routine) {
     final Dialog[] dialog = new Dialog[1];
     JSONObject initial =
         existing == null
@@ -1016,12 +1070,6 @@ public class MainActivity extends Activity {
                 if (g.optString("id").equals(initial.optString("goalId"))) gi = i + 1;
               }
               Spinner goal = Ui.select(p, "LINK TO A GOAL", labels, gi);
-              EditText checklist =
-                  Ui.input(
-                      this, "One step per line", join(Engine.array(initial, "checklist"), "\n"));
-              checklist.setSingleLine(false);
-              checklist.setMinLines(2);
-              Ui.field(p, "OPTIONAL CHECKLIST", checklist);
               Spinner repeats =
                   routine == null
                       ? Ui.select(
@@ -1053,7 +1101,7 @@ public class MainActivity extends Activity {
                                   : goals
                                       .optJSONObject(goal.getSelectedItemPosition() - 1)
                                       .optString("id"));
-                          Engine.put(candidate, "checklist", lines(checklist.getText().toString()));
+
                           Engine.validateTask(candidate);
                           JSONArray tasks =
                               routine == null
@@ -1069,20 +1117,6 @@ public class MainActivity extends Activity {
                           if (essential[0] && count >= 3) {
                             Ui.toast(this, "Choose up to three essentials. Unmark another first.");
                             return;
-                          }
-                          for (int i = 0; i < tasks.length(); i++) {
-                            JSONObject x = tasks.optJSONObject(i);
-                            if (x.optString("id").equals(initial.optString("id"))
-                                || !Engine.actionable(x)) continue;
-                            int a = x.optInt("start"), b = a + x.optInt("duration");
-                            if (start[0] < b && start[0] + len > a) {
-                              Ui.toast(
-                                  this,
-                                  "Overlaps with "
-                                      + x.optString("title")
-                                      + ". Choose another time.");
-                              return;
-                            }
                           }
                           Consumer<String> save =
                               why -> {
@@ -1115,7 +1149,15 @@ public class MainActivity extends Activity {
                               && Store.read(this).optBoolean("strict")
                               && Engine.day(Store.read(this), date).optBoolean("committed"))
                             reason("Why change the committed plan?", save);
-                          else save.accept("");
+                          else {
+                            String warning =
+                                routine == null
+                                    ? Planner.activityWarning(Store.read(this), date, candidate)
+                                    : "";
+                            if (warning.isEmpty()) save.accept("");
+                            else
+                              Ui.confirm(this, "Check your plan", warning, () -> save.accept(""));
+                          }
                         } catch (Exception e) {
                           Ui.toast(
                               this,
@@ -1787,7 +1829,7 @@ public class MainActivity extends Activity {
             });
   }
 
-  private void review() {
+  void journalReview() {
     JSONObject review = Engine.object(Engine.day(Store.read(this), LocalDate.now()), "review");
     final Dialog[] dialog = new Dialog[1];
     dialog[0] =
@@ -1851,7 +1893,7 @@ public class MainActivity extends Activity {
                         Engine.obj("text", text, "at", System.currentTimeMillis()))));
   }
 
-  private void inbox() {
+  private void oldInbox() {
     Ui.sheet(
         this,
         "Ideas for later",
@@ -1977,7 +2019,7 @@ public class MainActivity extends Activity {
             });
   }
 
-  private void pickTime(int initial, IntConsumer save) {
+  void pickTime(int initial, IntConsumer save) {
     TimePickerDialog t =
         new TimePickerDialog(
             this, (v, h, m) -> save.accept(h * 60 + m), initial / 60, initial % 60, false);
@@ -2171,6 +2213,8 @@ public class MainActivity extends Activity {
                       "Changing tonight’s bedtime does not change your usual routine.",
                       12,
                       Ui.MUTED));
+              final boolean[] postpone = {true};
+              Ui.toggle(p, "Postpone affected reminders until return", true, v -> postpone[0] = v);
               Ui.space(p, 18);
               p.addView(
                   Ui.button(
@@ -2191,6 +2235,8 @@ public class MainActivity extends Activity {
                             d -> {
                               Engine.exception(
                                   d, date, start, end, reason, actions, System.currentTimeMillis());
+                              Engine.put(
+                                  Engine.object(d, "outing"), "postponeReminders", postpone[0]);
                               if (sleep.getSelectedItemPosition() != 0) {
                                 JSONObject overrides = Engine.object(d, "sleepOverrides");
                                 if (sleep.getSelectedItemPosition() == 2)
@@ -2354,11 +2400,11 @@ public class MainActivity extends Activity {
               p.addView(
                   Ui.text(
                       this,
-                      "Start with your usual sleep schedule. The sample routine is editable. No"
-                          + " account or internet connection is needed.",
+                      "Your timetable starts empty. Add only the activities you choose. Sleep Mode"
+                          + " is optional. No account is needed for offline planning.",
                       15,
                       Ui.MUTED));
-              EditText name = Ui.input(this, "Your name", data.optString("name", "Joel"));
+              EditText name = Ui.input(this, "Your name", data.optString("name", ""));
               Ui.field(p, "NAME", name);
               final int[] bed = {data.optInt("sleepStart", 1350)},
                   wake = {data.optInt("sleepEnd", 420)};
@@ -2382,11 +2428,13 @@ public class MainActivity extends Activity {
                             w.setText(Engine.time(m));
                           }));
               Ui.field(p, "WAKE-UP", w);
+              final boolean[] enableSleep = {false};
+              Ui.toggle(p, "Enable my chosen sleep schedule", false, v -> enableSleep[0] = v);
               Ui.space(p, 16);
               p.addView(
                   Ui.button(
                       this,
-                      "Create my routine",
+                      "Create my day",
                       true,
                       () -> {
                         if (bed[0] == wake[0] || name.getText().toString().trim().isEmpty()) {
@@ -2399,12 +2447,11 @@ public class MainActivity extends Activity {
                               Engine.put(d, "name", name.getText().toString().trim());
                               Engine.put(d, "sleepStart", bed[0]);
                               Engine.put(d, "sleepEnd", wake[0]);
+                              Engine.put(d, "sleepEnabled", enableSleep[0]);
+                              Engine.put(d, "reminderBaselineAt", System.currentTimeMillis());
                               Engine.put(d, "onboarded", true);
                             });
-                        Ui.toast(
-                            this,
-                            "Your sample routine is ready. Edit work hours and activities in"
-                                + " Schedule.");
+                        Ui.toast(this, "Your day is yours. Add activities in Plan.");
                       }));
             });
   }
@@ -2415,7 +2462,7 @@ public class MainActivity extends Activity {
         this,
         "Settings",
         p -> {
-          p.addView(Ui.text(this, "FORGE 1.1.0 · Native Android · Offline", 13, Ui.MUTED));
+          p.addView(Ui.text(this, "FORGE 1.2.0 · Native Android · Offline planning", 13, Ui.MUTED));
           p.addView(Ui.action(this, "Appearance", this::appearance));
           Ui.space(p, 12);
           p.addView(Ui.button(this, "Sleep schedule & allowed apps", false, this::sleepSettings));
@@ -2455,7 +2502,7 @@ public class MainActivity extends Activity {
               v -> edit(d -> Engine.put(d, "strict", v)));
           Ui.toggle(
               p,
-              "Activity and transition reminders",
+              "Activity, to-do and daily check reminders",
               snapshot.optBoolean("reminders", true),
               v -> {
                 edit(d -> Engine.put(d, "reminders", v));
@@ -2876,5 +2923,17 @@ public class MainActivity extends Activity {
         Ui.toast(this, "Backup was not restored: " + e.getMessage());
       }
     }
+  }
+
+  void refreshPlanner() {
+    render();
+  }
+
+  private void inbox() {
+    PlannerUi.list(this, "", null);
+  }
+
+  void review() {
+    PlannerUi.closing(this, this::journalReview);
   }
 }

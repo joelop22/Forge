@@ -330,6 +330,10 @@ final class Ui {
       p.setStrokeWidth(1.7f);
       path.reset();
       switch (name) {
+        case "plus":
+          c.drawLine(12, 5, 12, 19, p);
+          c.drawLine(5, 12, 19, 12, p);
+          break;
         case "sun":
           c.drawCircle(12, 12, 4, p);
           for (int i = 0; i < 8; i++) {

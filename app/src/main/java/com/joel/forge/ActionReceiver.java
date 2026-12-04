@@ -9,6 +9,34 @@ public class ActionReceiver extends BroadcastReceiver {
   public void onReceive(Context c, Intent intent) {
     String action = intent.getAction();
     if (action == null) return;
+    if (action.endsWith("TODO_DONE") || action.endsWith("TODO_SNOOZE")) {
+      String todoId = intent.getStringExtra("todoId");
+      long now = System.currentTimeMillis();
+      Store.edit(
+          c,
+          d -> {
+            JSONObject t = todoId == null ? null : Planner.find(d, todoId);
+            if (t != null && !t.optBoolean("done")) {
+              if (action.endsWith("TODO_DONE")) Planner.complete(d, todoId, true, now);
+              else Engine.put(t, "remindAt", now + 15 * 60000L);
+            } else if (action.endsWith("TODO_SNOOZE") && (todoId == null || todoId.isEmpty())) {
+              Engine.array(d, "blockSnoozes")
+                  .put(
+                      Engine.obj(
+                          "id",
+                          Engine.id(),
+                          "date",
+                          intent.getStringExtra("date"),
+                          "blockId",
+                          intent.getStringExtra("blockId"),
+                          "at",
+                          now + 15 * 60000L));
+            }
+          });
+      c.getSystemService(android.app.NotificationManager.class)
+          .cancel(intent.getIntExtra("notificationId", 0));
+      return;
+    }
     if (action.endsWith("EMERGENCY")) {
       Store.edit(c, d -> Engine.emergency(d, System.currentTimeMillis()));
       Scheduler.emergencyNotice(c);

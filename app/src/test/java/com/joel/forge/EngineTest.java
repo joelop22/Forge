@@ -8,9 +8,16 @@ import org.json.*;
 import org.junit.Test;
 
 public class EngineTest {
+  private JSONObject fixture() {
+    JSONObject d = Engine.defaults();
+    Engine.put(d, "autoRoutine", true);
+    Engine.put(d, "sleepEnabled", true);
+    return d;
+  }
+
   @Test
   public void changingRoutineKeepsCompletedEssentialsWithoutDuplicates() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t =
         Engine.tasks(d, date).stream().filter(x -> x.optBoolean("essential")).findFirst().get();
@@ -26,7 +33,7 @@ public class EngineTest {
 
   @Test
   public void recurrenceUpdatesAlreadyCreatedFutureDay() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     Engine.day(d, date.plusDays(1));
     Engine.addRecurring(d, Engine.task("New recurring task", 1060, 10, false), 127, date);
@@ -40,7 +47,7 @@ public class EngineTest {
 
   @Test
   public void recoveryDoesNotScheduleWorkDuringBedtime() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     JSONArray proposal = Engine.recovery(d, LocalDateTime.parse("2026-12-03T23:00:00"));
     for (int i = 0; i < proposal.length(); i++)
       assertEquals("move", proposal.optJSONObject(i).optString("action"));
@@ -48,7 +55,7 @@ public class EngineTest {
 
   @Test
   public void completedActivityCannotBeMovedAway() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t = Engine.tasks(d, date).get(0);
     Engine.put(t, "status", "done");
@@ -58,7 +65,7 @@ public class EngineTest {
 
   @Test(expected = IllegalArgumentException.class)
   public void malformedRuleRejectedBeforeRestore() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.array(d, "rules").put("not a rule");
     Engine.validate(d);
   }
@@ -71,7 +78,7 @@ public class EngineTest {
 
   @Test
   public void overnightUsesTheStartingNight() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.put(d, "sleepDays", 1); // Monday night only.
     assertTrue(Engine.sleeping(d, at("2026-12-07T23:00:00")));
     assertTrue(Engine.sleeping(d, at("2026-12-08T06:59:00")));
@@ -81,7 +88,7 @@ public class EngineTest {
 
   @Test
   public void bedtimeCanBeDuringTheDay() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.put(d, "sleepStart", 540);
     Engine.put(d, "sleepEnd", 1020);
     assertFalse(Engine.sleeping(d, at("2026-12-03T08:59:00")));
@@ -91,7 +98,7 @@ public class EngineTest {
 
   @Test
   public void oneNightExceptionDoesNotDisableTomorrow() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.put(Engine.object(d, "sleepOverrides"), "2026-12-03", Engine.obj("skip", true));
     assertFalse(Engine.sleeping(d, at("2026-12-04T01:00:00")));
     assertTrue(Engine.sleeping(d, at("2026-12-04T23:00:00")));
@@ -99,7 +106,7 @@ public class EngineTest {
 
   @Test
   public void emergencyExitIsImmediateAndExpires() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.emergency(d, 1000000);
     assertTrue(Engine.bypass(d, 1000000));
     assertTrue(Engine.bypass(d, 1899999));
@@ -109,7 +116,7 @@ public class EngineTest {
 
   @Test
   public void weeklyLimitsResetWithoutDeletingHistory() {
-    JSONObject d = Engine.defaults(), r = Engine.array(d, "rules").optJSONObject(0);
+    JSONObject d = fixture(), r = Engine.array(d, "rules").optJSONObject(0);
     Engine.logRule(d, r.optString("id"), LocalDate.parse("2026-12-06"));
     assertEquals(1, Engine.ruleCount(d, r, LocalDate.parse("2026-12-06")));
     assertEquals(0, Engine.ruleCount(d, r, LocalDate.parse("2026-12-07")));
@@ -118,7 +125,7 @@ public class EngineTest {
 
   @Test
   public void resetDayCanBeSunday() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.put(d, "weekStart", 7);
     JSONObject r = Engine.array(d, "rules").optJSONObject(0);
     Engine.logRule(d, r.optString("id"), LocalDate.parse("2026-12-05"));
@@ -127,7 +134,7 @@ public class EngineTest {
 
   @Test
   public void minimumCountsDistinctDays() {
-    JSONObject d = Engine.defaults(), r = Engine.array(d, "rules").optJSONObject(1);
+    JSONObject d = fixture(), r = Engine.array(d, "rules").optJSONObject(1);
     LocalDate date = LocalDate.parse("2026-12-03");
     Engine.logRule(d, r.optString("id"), date);
     Engine.logRule(d, r.optString("id"), date);
@@ -136,7 +143,7 @@ public class EngineTest {
 
   @Test
   public void focusDoesNotAccumulatePausedTime() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t = Engine.tasks(d, date).get(0);
     String id = t.optString("id");
@@ -151,7 +158,7 @@ public class EngineTest {
 
   @Test
   public void duplicateStartDoesNotLoseFocusTime() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t = Engine.tasks(d, date).get(0);
     String id = t.optString("id");
@@ -162,7 +169,7 @@ public class EngineTest {
 
   @Test
   public void smallStepDoesNotCompleteFullTask() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t = Engine.tasks(d, date).get(0);
     Engine.startFocus(d, date.toString(), t.optString("id"), true, 1000);
@@ -173,7 +180,7 @@ public class EngineTest {
 
   @Test
   public void movingTaskKeepsHistoryAndAvoidsDuplicateTomorrow() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t = Engine.tasks(d, date).get(0);
     int before = Engine.tasks(d, date.plusDays(1)).size();
@@ -185,7 +192,7 @@ public class EngineTest {
 
   @Test
   public void exceptionDoesNotChangeCompletedTasksOrWeeklyRules() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject t = Engine.tasks(d, date).get(0);
     Engine.put(t, "status", "done");
@@ -199,7 +206,7 @@ public class EngineTest {
 
   @Test
   public void overnightOutingAdjustsNextMorning() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDate date = LocalDate.parse("2026-12-03");
     JSONObject morning = Engine.tasks(d, date.plusDays(1)).get(0);
     Map<String, String> actions = new HashMap<>();
@@ -211,7 +218,7 @@ public class EngineTest {
 
   @Test
   public void recoveryIsPreviewOnlyUntilApplied() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     LocalDateTime now = LocalDateTime.parse("2026-12-03T19:00:00");
     Engine.day(d, now.toLocalDate());
     String before = d.toString();
@@ -222,7 +229,7 @@ public class EngineTest {
 
   @Test
   public void recoveryNeverSchedulesPastBedtime() {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     JSONArray proposal = Engine.recovery(d, LocalDateTime.parse("2026-12-03T20:00:00"));
     for (int i = 0; i < proposal.length(); i++) {
       JSONObject p = proposal.optJSONObject(i);
@@ -233,7 +240,7 @@ public class EngineTest {
 
   @Test
   public void backupRoundTripPreservesRulesAndTasks() throws Exception {
-    JSONObject d = Engine.defaults();
+    JSONObject d = fixture();
     Engine.day(d, LocalDate.parse("2026-12-03"));
     JSONObject restored = new JSONObject(d.toString());
     Engine.validate(restored);
@@ -252,7 +259,7 @@ public class EngineTest {
 
   @Test
   public void recurringDaysMatchWeekdays() {
-    JSONObject d = Engine.defaults(), r = Engine.task("Custom", 1100, 10, false);
+    JSONObject d = fixture(), r = Engine.task("Custom", 1100, 10, false);
     Engine.put(r, "repeatDays", 31);
     Engine.array(d, "recurring").put(r);
     assertTrue(

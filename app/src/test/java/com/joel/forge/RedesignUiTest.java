@@ -113,7 +113,7 @@ public class RedesignUiTest {
     assertNotNull(text(root(a), "Adjust day"));
     tagged(a, "nav_life").performClick();
     assertNotNull(text(root(a), "Weekly review"));
-    assertNotNull(text(root(a), "Ideas inbox"));
+    assertNotNull(text(root(a), "Quick inbox"));
     tagged(a, "life_goals").performClick();
     assertNotNull(text(root(a), "+ New goal"));
     a.onBackPressed();

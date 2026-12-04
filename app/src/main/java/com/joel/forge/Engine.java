@@ -119,9 +119,23 @@ public final class Engine {
         "onboarded",
         false,
         "name",
-        "Joel",
+        "",
+        "autoRoutine",
+        false,
+        "plannerVersion",
+        1,
+        "reminderBaselineAt",
+        System.currentTimeMillis(),
+        "todos",
+        new JSONArray(),
+        "bufferMinutes",
+        5,
+        "closingEnabled",
+        false,
+        "closingMinute",
+        1260,
         "sleepEnabled",
-        true,
+        false,
         "sleepStart",
         1350,
         "sleepEnd",
@@ -220,7 +234,10 @@ public final class Engine {
     String key = date.toString();
     JSONObject day = days.optJSONObject(key);
     if (day == null) {
-      String routine = date.getDayOfWeek().getValue() >= 6 ? "Weekend" : "Workday";
+      String routine =
+          d.optBoolean("autoRoutine", false)
+              ? (date.getDayOfWeek().getValue() >= 6 ? "Weekend" : "Workday")
+              : "Your plan";
       JSONArray scheduled = instantiate(d, routine);
       JSONArray recurring = array(d, "recurring");
       for (int i = 0; i < recurring.length(); i++) {
@@ -782,6 +799,22 @@ public final class Engine {
         if (milestones.optJSONObject(j) == null
             || milestones.optJSONObject(j).optString("id").isEmpty())
           throw new IllegalArgumentException("Invalid milestone");
+    }
+    Set<String> todoIds = new HashSet<>();
+    if (array(d, "todos").length() > 5000)
+      throw new IllegalArgumentException("Too many to-dos in backup");
+    for (int i = 0; i < array(d, "todos").length(); i++) {
+      JSONObject t = array(d, "todos").optJSONObject(i);
+      Planner.validateTodo(t);
+      if (!todoIds.add(t.optString("id")))
+        throw new IllegalArgumentException("Duplicate to-do ID in backup");
+    }
+    for (String date : keys(object(d, "mealPlans"))) {
+      LocalDate.parse(date);
+      JSONObject meals = object(d, "mealPlans").optJSONObject(date);
+      if (meals == null) throw new IllegalArgumentException("Invalid meal plan");
+      for (String slot : Meals.SLOTS)
+        if (meals.has(slot)) Meals.validateMeal(meals.optJSONObject(slot));
     }
     for (String date : keys(object(d, "days"))) {
       LocalDate.parse(date);

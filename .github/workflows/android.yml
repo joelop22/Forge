@@ -28,7 +28,7 @@ jobs:
           ./gradlew testDebugUnitTest lintDebug assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: FORGE-1.1.0-unsigned-build
+          name: FORGE-1.2.0-unsigned-build
           path: app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@v4
         if: always()

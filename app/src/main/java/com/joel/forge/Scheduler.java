@@ -47,15 +47,6 @@ final class Scheduler {
         now);
     for (int plus = 0; plus <= 1; plus++) {
       LocalDate date = today.plusDays(plus);
-      if (d.optBoolean("reminders", true))
-        for (JSONObject t : Engine.tasks(d, date))
-          if (Engine.actionable(t)) {
-            long start =
-                date.atStartOfDay(zone).plusMinutes(t.optInt("start")).toInstant().toEpochMilli();
-            b.offer(
-                start - 300000, "transition", t.optString("title") + " starts in 5 minutes", now);
-            b.offer(start, "activity", t.optString("title"), now);
-          }
       JSONObject over = Engine.object(d, "sleepOverrides").optJSONObject(date.toString());
       if (d.optBoolean("sleepEnabled") && (Engine.sleepDay(d, date) || over != null)) {
         if (over != null && over.optBoolean("skip")) continue;
@@ -75,6 +66,7 @@ final class Scheduler {
         b.offer(end, "wake", "Your morning routine is ready", now);
       }
     }
+    b.offer(ReminderPlan.next(d, now), "planner", "Your day", now);
     long[] sleep = Engine.sleepWindow(d, ZonedDateTime.now());
     if (sleep != null) b.offer(sleep[1], "wake", "Your morning routine is ready", now);
     JSONObject f = Engine.object(d, "focus");

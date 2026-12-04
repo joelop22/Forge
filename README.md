@@ -2,7 +2,19 @@
 
 A lightweight, offline Android day planner with daily essentials, weekly rules, focus sessions, flexible day exceptions, bedtime app restrictions, and two native home-screen widgets.
 
-## Version 1.1 — quieter daily planning
+## Version 1.2 — your plan, your tasks
+
+- New dates start empty. Optional sample templates only apply when selected. Existing dates and explicitly recurring activities are preserved; bedtime is opt-in for new installs.
+- Independent dated to-dos, activity-linked checklists, quick Inbox capture, optional category, time estimate, deadline and reminder. No new task-breakdown feature.
+- Activity-start checklist reminders, end-of-block review, explicit to-do reminders with **Done / Remind later / Open**, simultaneous-event handling and a delivery ledger. Snooze is 15 minutes. A deadline alone does not schedule an extra alert.
+- **What next?** uses estimates, current/free time, priorities and timetable boundaries. An unestimated suggestion is labelled rather than presented as a guaranteed fit.
+- Capacity/overlap warnings, configurable buffer, optional daily closing reminder, tomorrow’s top three and a history-preserving restart that parks older unfinished to-dos in Inbox.
+- Offline breakfast/lunch/dinner suggestions with Kerala/Indian/mixed cuisine preferences, vegetarian/egg/non-vegetarian choices, cooking-time and relative budget filters, ingredient exclusions and pantry ranking. Preview daily or weekly meals before saving. Meal times are explicitly added to Plan.
+- Individual swaps, manual meals, persistent ingredient shopping checklists and once-only treat-rule logging. No calorie prescription or medical nutrition service. Ingredient lists and allergen tags require user review.
+- Optional **Use AI** handoff copies a structured generic request and opens Gemini in the external browser; users paste the JSON response back for validation and review. This is not automatic in-app AI. No Firebase project was connected and there is no embedded API key or paid service. External account availability and quotas apply.
+- Both widgets show an actionable next to-do and completion count when no focus timer is running; the main widget also has quick Add. Focus and bedtime controls are preserved.
+
+## Visual design
 
 - Three floating capsule destinations: **Today**, **Plan**, and **Life**.
 - Slate/lavender/porcelain colors, restrained translucent surfaces, and a new adaptive ribbon-F icon.
@@ -29,8 +41,8 @@ GitHub Actions runs logic and Android UI tests, lint and release compilation on 
 
 ## First run
 
-1. Enter your name, bedtime, and wake-up time.
-2. In Plan, edit the sample Workday and Weekend routines to match your actual work hours. Sample tasks are editable starting points, not personalized obligations.
+1. Enter your name; optionally enable a chosen bedtime and wake-up time.
+2. In Plan, add your own activities. New dates stay empty unless you add repeats. Reusable templates are optional. Existing dates are not erased by an update; Life → Planning preferences offers an explicit reset of today’s unfinished activities.
 3. Mark up to three daily essentials.
 4. In Settings → Sleep schedule & allowed apps, select the apps available at bedtime. Phone, contacts, alarms, system settings, and emergency services are exempt.
 5. Enable notifications and precise alerts for timely reminders.
@@ -42,11 +54,11 @@ GitHub Actions runs logic and Android UI tests, lint and release compilation on 
 
 - Today screen with current task, true session state, next activity, and daily essentials.
 - Date-specific schedules, duration/overlap validation, editable reusable routines, recurring custom tasks, and committed-plan history.
-- Focus timer with pause/resume, five-minute small steps, checklists, planned breaks, and goal links.
+- Focus timer with pause/resume, five-minute small steps, planned breaks, and goal links. Historical activity checklists remain readable; no new breakdown is requested.
 - Weekly/daily maximum-use rules, minimum-day goals, allowance history and correction.
 - Optional daily screen-time rules for selected apps, based on Android usage events.
 - Personal goals, milestones, and separate recorded effort/completion totals.
-- Morning checklist, evening review, weekly review, and ideas inbox.
+- Morning checklist, daily closing/reflection, weekly review, and Quick inbox. Old inbox ideas migrate once without deleting their original history.
 - Outing preview: move, excuse, keep, or shorten affected activities. Cross-midnight outings are supported.
 - Outing exceptions do not automatically change weekly rules or the usual bedtime. A one-night bedtime change is a separate choice.
 - Recovery-plan preview and low-energy day; no false task completion or punishment for an adjusted day.
@@ -72,12 +84,15 @@ The opt-in accessibility service receives **package-level window-change events o
 
 ## Privacy and data
 
-All data is stored in a single atomically committed app-private preferences document. Manual exports are unencrypted JSON selected through Android's document picker. Android cloud backup is disabled. The source contains no backend credentials or telemetry.
+All data is stored in a single atomically committed app-private preferences document. Manual exports are unencrypted JSON selected through Android's document picker. Android cloud backup is disabled. The source contains no backend credentials or telemetry. The optional AI handoff writes a generic request to the clipboard and opens an external browser only after a user tap; the app itself has no internet permission. It does not include names, health details, ingredient exclusions, pantry contents or timetable data. Review what you send to the external AI service; its terms apply.
 
 ## Structure
 
 - `Engine.java`: Android-independent schedule, focus, rule, recovery, and backup validation logic.
 - `Store.java`: atomic persistence shared by activities, widgets, and the guard.
+- `Planner.java` / `PlannerUi.java`: independent to-dos, Inbox, priorities, planning capacity and restart.
+- `Meals.java` / `MealUi.java`: local collection, meal drafts, ingredient lists and reviewed AI import.
+- `ReminderPlan.java` / `PlannerNotifications.java`: event ledger, checklist reminders and notification actions.
 - `MainActivity.java`: Today, Schedule, Rules, Goals, Progress, settings, and day adjustments.
 - `SleepActivity.java`: compact allowed-app launcher and immediate exit.
 - `GuardService.java` / `Apps.java`: opt-in app guard, calling exemptions, app selection, optional usage measurement.

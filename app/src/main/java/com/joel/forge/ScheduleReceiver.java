@@ -22,7 +22,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
       if ("overrideWarning".equals(type))
         Scheduler.notify(
             c, 78, title, "Extend access if you still need it. Calls remain available.", false);
-      else if (!"refresh".equals(type))
+      else if (!"refresh".equals(type) && !"planner".equals(type))
         Scheduler.notify(
             c,
             40,
@@ -32,6 +32,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
                 : "Tap to review your day.",
             "sleep".equals(type));
     }
+    PlannerNotifications.dispatch(c, System.currentTimeMillis());
     ForgeWidget.refresh(c);
     Scheduler.schedule(c);
   }

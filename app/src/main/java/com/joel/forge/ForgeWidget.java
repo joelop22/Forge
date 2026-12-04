@@ -8,6 +8,7 @@ import android.os.*;
 import android.view.*;
 import android.widget.RemoteViews;
 import java.time.*;
+import java.util.List;
 import org.json.JSONObject;
 
 public class ForgeWidget extends AppWidgetProvider {
@@ -177,6 +178,61 @@ public class ForgeWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
       }
     }
+    List<JSONObject> todoList = Planner.todos(d, Engine.date(), null, true);
+    int todoDone = 0;
+    for (JSONObject t : todoList) if (t.optBoolean("done")) todoDone++;
+    if (d.optBoolean("onboarded") && !sleep && !Engine.bypass(d, now) && !Engine.outing(d, now)) {
+      JSONObject todo = Planner.next(d, LocalDateTime.now(), 1440);
+      boolean focusRunning = Engine.object(d, "focus").optBoolean("running");
+      if (todo != null && !focusRunning) {
+        mode =
+            Planner.blockLabel(d, todo).equals("Anytime")
+                ? "TO-DOS TODAY"
+                : Planner.blockLabel(d, todo).toUpperCase(java.util.Locale.ROOT);
+        title = todo.optString("title");
+        subtitle =
+            todo.optInt("minutes") > 0
+                ? todo.optInt("minutes") + " min estimated"
+                : "Anytime today";
+        first = "Done";
+        firstIcon = "check";
+        second = "+ Add";
+        secondIcon = "plus";
+        primary =
+            PendingIntent.getBroadcast(
+                c,
+                id * 10 + 1,
+                new Intent(c, ActionReceiver.class)
+                    .setAction("com.joel.forge.TODO_DONE")
+                    .setData(
+                        android.net.Uri.parse(
+                            "forge://widget-todo/" + id + "/" + todo.optString("id")))
+                    .putExtra("todoId", todo.optString("id")),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        remaining = -1;
+        running = false;
+        progress = -1;
+      } else if (todo != null) next = "To-do · " + todo.optString("title");
+      if (!focusRunning) {
+        second = "+ Add";
+        secondIcon = "plus";
+        secondary =
+            PendingIntent.getActivity(
+                c,
+                id * 10 + 2,
+                new Intent(c, MainActivity.class)
+                    .setAction("com.joel.forge.ADD_TODO")
+                    .putExtra("route", "addTodo"),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (todo == null && Engine.current(d, LocalDateTime.now()) == null) {
+          title = todoList.isEmpty() ? "Create your day" : "To-dos complete";
+          subtitle = "Add a to-do or plan an activity";
+          first = "+ Add";
+          firstIcon = "plus";
+          primary = secondary;
+        }
+      }
+    }
     v.setTextViewText(R.id.widget_mode, mode);
     v.setTextViewText(R.id.widget_title, title);
     v.setTextViewText(R.id.widget_subtitle, subtitle);
@@ -196,7 +252,9 @@ public class ForgeWidget extends AppWidgetProvider {
       v.setOnClickPendingIntent(R.id.widget_primary, primary);
     } else {
       int[] count = Engine.essentialCounts(d, LocalDate.now());
-      v.setTextViewText(R.id.widget_count, count[0] + " / " + count[1]);
+      v.setTextViewText(
+          R.id.widget_count,
+          todoList.isEmpty() ? count[0] + " / " + count[1] : todoDone + " / " + todoList.size());
       v.setTextColor(R.id.widget_count, palette.muted);
       v.setViewVisibility(R.id.widget_count, sleep ? View.GONE : View.VISIBLE);
       v.setViewVisibility(R.id.widget_exit, sleep ? View.VISIBLE : View.GONE);

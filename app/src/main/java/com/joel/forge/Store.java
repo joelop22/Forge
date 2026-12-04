@@ -19,7 +19,11 @@ public final class Store {
         throw new IllegalStateException(
             "Could not read saved FORGE data. Export a backup before resetting.", e);
       }
-      boolean needsSave = raw == null || !Engine.object(data, "days").has(Engine.date());
+      boolean needsSave =
+          raw == null
+              || data.optInt("plannerVersion") < 1
+              || !Engine.object(data, "days").has(Engine.date());
+      Planner.migrate(data);
       Engine.day(data, LocalDate.now());
       if (needsSave) write(c, data);
       return data;
