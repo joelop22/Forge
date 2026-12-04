@@ -8,6 +8,30 @@ import org.json.*;
 import org.junit.Test;
 
 public class SchedulesTest {
+  @Test
+  public void settingsChangesKeepOutingAndLowEnergyDayAdjustments() {
+    JSONObject d = data();
+    Schedules.saveTemplate(d, null, "Office", work(), new JSONObject(), 127);
+    JSONObject day = Engine.day(d, future());
+    Engine.put(day, "adjusted", true);
+    Engine.put(Engine.tasks(d, future()).get(0), "duration", 5);
+    Schedules.saveTemplate(d, "Office", "Office", new JSONArray(), new JSONObject(), 127);
+    assertEquals(5, Engine.tasks(d, future()).get(0).optInt("duration"));
+  }
+
+  @Test
+  public void deletedDayActivityKeepsLinkedTodoOnSameDateAsAnytime() {
+    JSONObject d = data();
+    Schedules.saveTemplate(d, null, "Office", work(), new JSONObject(), 127);
+    JSONObject todo = Planner.todo("Send design", future().toString());
+    Engine.put(todo, "blockId", Engine.tasks(d, future()).get(0).optString("id"));
+    Planner.save(d, todo);
+    String expected = Engine.array(Engine.day(d, future()), "tasks").toString();
+    Schedules.saveDay(d, future(), new JSONArray(), expected);
+    assertEquals(future().toString(), todo.optString("date"));
+    assertEquals("", todo.optString("blockId"));
+  }
+
   JSONObject data() {
     JSONObject d = Engine.defaults();
     Schedules.migrate(d);
@@ -38,10 +62,10 @@ public class SchedulesTest {
     JSONObject day = Engine.day(d, LocalDate.now());
     Engine.array(day, "tasks").put(Engine.task("My work", 600, 30, false));
     Engine.put(Engine.object(d, "routines"), "My routine", work());
-    Engine.object(d, "routines")
-        .optJSONArray("Workday")
-        .optJSONObject(0)
-        .put("title", "My morning");
+    Engine.put(
+        Engine.object(d, "routines").optJSONArray("Workday").optJSONObject(0),
+        "title",
+        "My morning");
     String before = Engine.array(day, "tasks").toString();
     Schedules.migrate(d);
     assertEquals(before, Engine.array(Engine.day(d, LocalDate.now()), "tasks").toString());

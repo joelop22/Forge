@@ -51,7 +51,10 @@ public class ScheduleUiTest {
   }
 
   View dialog() {
-    return ShadowDialog.getLatestDialog().getWindow().getDecorView();
+    java.util.List<Dialog> shown = ShadowDialog.getShownDialogs();
+    for (int i = shown.size() - 1; i >= 0; i--)
+      if (shown.get(i).isShowing()) return shown.get(i).getWindow().getDecorView();
+    throw new AssertionError("No visible dialog");
   }
 
   View text(View v, String s) {

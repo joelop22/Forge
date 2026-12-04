@@ -813,6 +813,7 @@ final class PlannerUi {
                                                     Engine.object(x, "focus").optString("taskId")))
                                           tasks.remove(i);
                                       }
+                                      Engine.put(Engine.day(x, LocalDate.now()), "dayEdited", true);
                                       Engine.history(
                                           x,
                                           "Reset unfinished activities for today",

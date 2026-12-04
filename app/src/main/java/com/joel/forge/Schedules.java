@@ -129,6 +129,7 @@ final class Schedules {
     if (d.optInt("scheduleVersion") < 1
         || date.isBefore(LocalDate.now())
         || day.optBoolean("dayEdited")
+        || day.optBoolean("adjusted")
         || day.optBoolean("committed")) return;
     JSONArray old = Engine.array(day, "tasks");
     if (!day.optBoolean("scheduleManaged") && old.length() > 0) return;
