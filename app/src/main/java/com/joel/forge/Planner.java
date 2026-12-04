@@ -202,6 +202,16 @@ final class Planner {
         if (s <= m && e > m) end = Math.min(end, e);
         else if (s > m) end = Math.min(end, Math.max(m, s - d.optInt("bufferMinutes", 0)));
       }
+    if (d.optBoolean("sleepEnabled")) {
+      LocalDate night = now.toLocalDate();
+      JSONObject over = Engine.object(d, "sleepOverrides").optJSONObject(night.toString());
+      if ((over != null && !over.optBoolean("skip"))
+          || (over == null && Engine.sleepDay(d, night))) {
+        int start =
+            over == null ? d.optInt("sleepStart") : over.optInt("start", d.optInt("sleepStart"));
+        if (start > m) end = Math.min(end, start);
+      }
+    }
     long[] sleep = Engine.sleepWindow(d, now.atZone(ZoneId.systemDefault()));
     if (sleep != null) return 0;
     if (Engine.outing(d, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())) return 0;

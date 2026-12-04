@@ -120,6 +120,7 @@ public class PlannerUiTest {
         "Export print PDF",
         ((TextView) widget.findViewById(R.id.widget_title)).getText().toString());
     widget.findViewById(R.id.widget_primary).performClick();
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     assertTrue(Planner.find(Store.read(context), t.optString("id")).optBoolean("done"));
     assertTrue(Engine.tasks(Store.read(context), LocalDate.now()).isEmpty());
   }
@@ -139,6 +140,7 @@ public class PlannerUiTest {
     assertEquals("Remind later", n.actions[1].title.toString());
     assertEquals("Open", n.actions[2].title.toString());
     n.actions[1].actionIntent.send();
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     assertTrue(
         Planner.find(Store.read(context), t.optString("id")).optLong("remindAt")
             >= now + 14 * 60000L);
@@ -151,6 +153,7 @@ public class PlannerUiTest {
         });
     PlannerNotifications.dispatch(context, now);
     nm.getActiveNotifications()[0].getNotification().actions[0].actionIntent.send();
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     assertTrue(Planner.find(Store.read(context), t.optString("id")).optBoolean("done"));
   }
 

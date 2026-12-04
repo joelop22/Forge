@@ -260,4 +260,22 @@ public class PlannerTest {
     assertEquals(1, Planner.todos(restored, date.toString(), null, true).size());
     assertNotNull(Meals.saved(restored, date, "Breakfast"));
   }
+
+  @Test
+  public void nextTaskDoesNotCrossChosenBedtime() {
+    JSONObject d = state();
+    Engine.put(d, "sleepEnabled", true);
+    Engine.put(d, "sleepStart", 1320);
+    assertEquals(5, Planner.available(d, date.atTime(21, 55)));
+  }
+
+  @Test
+  public void completedBlockStillOffersUnfinishedTodoReview() {
+    JSONObject d = state(), b = Engine.task("Work", 600, 60, false);
+    Engine.put(b, "status", "done");
+    Engine.array(Engine.day(d, date), "tasks").put(b);
+    JSONObject t = todo(d, "Poster", date.toString());
+    Engine.put(t, "blockId", b.optString("id"));
+    assertEquals("end", ReminderPlan.due(d, at("11:00")).get(0).type);
+  }
 }

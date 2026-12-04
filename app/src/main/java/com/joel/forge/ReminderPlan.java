@@ -55,7 +55,7 @@ final class ReminderPlan {
       LocalDate date = today.plusDays(offset);
       String key = date.toString();
       for (JSONObject b : Engine.tasks(d, date))
-        if (Engine.actionable(b)) {
+        if (Engine.actionable(b) || "done".equals(b.optString("status"))) {
           long start =
               date.atStartOfDay(ZoneId.systemDefault())
                   .plusMinutes(b.optInt("start"))
@@ -64,18 +64,19 @@ final class ReminderPlan {
           List<JSONObject> todos = Planner.todos(d, key, b.optString("id"), false);
           String stable = b.optString("recurringId", b.optString("id"));
           if (!todos.isEmpty()) {
-            add(
-                out,
-                ledger,
-                new Event(
-                    "start:" + key + ":" + stable + ":" + b.optInt("start"),
-                    "block",
-                    b.optString("title") + " · " + todos.size() + " to-dos",
-                    key,
-                    b.optString("id"),
-                    "",
-                    effective(d, start)),
-                now);
+            if (Engine.actionable(b))
+              add(
+                  out,
+                  ledger,
+                  new Event(
+                      "start:" + key + ":" + stable + ":" + b.optInt("start"),
+                      "block",
+                      b.optString("title") + " · " + todos.size() + " to-dos",
+                      key,
+                      b.optString("id"),
+                      "",
+                      effective(d, start)),
+                  now);
             long end = start + b.optInt("duration") * 60000L;
             add(
                 out,
@@ -96,7 +97,7 @@ final class ReminderPlan {
                     "",
                     effective(d, end)),
                 now);
-          } else
+          } else if (Engine.actionable(b))
             add(
                 out,
                 ledger,
