@@ -19,7 +19,9 @@ import java.util.function.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
-  private int tab = 0;
+  private int tab = 0, lifePage = 0;
+  private boolean showCompleted = false;
+  private String renderedDate = "";
   private LocalDate selectedDate = LocalDate.now();
   private LinearLayout body;
   private JSONObject data;
@@ -37,9 +39,11 @@ public class MainActivity extends Activity {
 
   @Override
   public void onCreate(Bundle state) {
+    Appearance.apply(this);
     super.onCreate(state);
     if (state != null) {
-      tab = state.getInt("tab");
+      tab = Math.min(2, state.getInt("tab"));
+      lifePage = state.getInt("lifePage", 0);
       selectedDate = LocalDate.parse(state.getString("date", Engine.date()));
     }
     manage = getIntent().getBooleanExtra("manage", false);
@@ -50,6 +54,7 @@ public class MainActivity extends Activity {
   protected void onSaveInstanceState(Bundle out) {
     super.onSaveInstanceState(out);
     out.putInt("tab", tab);
+    out.putInt("lifePage", lifePage);
     out.putString("date", selectedDate.toString());
   }
 
@@ -78,6 +83,12 @@ public class MainActivity extends Activity {
         && !manage) {
       startActivity(new Intent(this, SleepActivity.class));
     }
+    String route = getIntent().getStringExtra("route");
+    if (!routeOpened && ("outing".equals(route) || "review".equals(route))) {
+      routeOpened = true;
+      if ("outing".equals(route)) extendOuting();
+      else review();
+    }
     if ("settings".equals(getIntent().getStringExtra("route")) && !routeOpened) {
       routeOpened = true;
       settings();
@@ -88,6 +99,13 @@ public class MainActivity extends Activity {
   protected void onPause() {
     handler.removeCallbacks(tick);
     super.onPause();
+  }
+
+  @Override
+  protected void onDestroy() {
+    handler.removeCallbacks(tick);
+    Ui.closeDialogs(this);
+    super.onDestroy();
   }
 
   private void edit(Consumer<JSONObject> action) {
@@ -101,22 +119,29 @@ public class MainActivity extends Activity {
 
   private void render() {
     data = Store.read(this);
+    Ui.use(Appearance.palette(this));
     liveTimer = null;
     LinearLayout root = Ui.col(this);
-    root.setBackgroundColor(Ui.BG);
+    root.setBackground(Ui.ambient(this));
     setContentView(root);
     Ui.insets(this, root);
     scroll = new ScrollView(this);
     scroll.setFillViewport(true);
     scroll.setClipToPadding(false);
+    scroll.setVerticalScrollBarEnabled(false);
     body = Ui.col(this);
-    Ui.pad(body, 20, 12, 20, 20);
+    Ui.pad(body, 24, 10, 24, 12);
     scroll.addView(body);
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     if (Engine.bypass(data, System.currentTimeMillis())) {
       LinearLayout banner = Ui.panel(this);
       banner.addView(Ui.bold(this, "Emergency access is active", 14, Ui.MINT));
-      banner.addView(Ui.text(this, "All FORGE restrictions are paused. No penalty.", 12, Ui.MUTED));
+      banner.addView(
+          Ui.text(
+              this,
+              "Until " + epochTime(data.optLong("overrideUntil")) + " · no penalty",
+              12,
+              Ui.MUTED));
       banner.addView(
           Ui.action(
               this,
@@ -128,82 +153,97 @@ public class MainActivity extends Activity {
               }));
       Ui.addPanel(body, banner);
     }
-    switch (tab) {
-      case 0:
-        today();
-        break;
-      case 1:
-        schedule();
-        break;
-      case 2:
-        rules();
-        break;
-      case 3:
-        goals();
-        break;
-      case 4:
-        progress();
-        break;
-      default:
-        tab = 0;
-        today();
-    }
-    LinearLayout nav = Ui.row(this);
-    nav.setBackgroundColor(Ui.BG);
-    Ui.pad(nav, 8, 6, 8, 4);
-    String[] titles = {"Today", "Schedule", "Rules", "Goals", "Progress"},
-        icons = {"today", "schedule", "rules", "goals", "progress"};
-    for (int i = 0; i < 5; i++) {
-      final int index = i;
+    if (tab == 1) schedule();
+    else if (tab == 2) life();
+    else today();
+    FrameLayout footer = new FrameLayout(this);
+    LinearLayout capsule = Ui.row(this);
+    capsule.setTag("capsule_navigation");
+    capsule.setBackground(Ui.glass(this, 36));
+    capsule.setElevation(Ui.dp(this, 6));
+    Ui.pad(capsule, 8, 6, 8, 6);
+    String[] titles = {"Today", "Plan", "Life"}, icons = {"sun", "schedule", "leaf"};
+    for (int i = 0; i < 3; i++) {
+      final int destination = i;
       LinearLayout item = Ui.col(this);
       item.setGravity(Gravity.CENTER);
-      item.setMinimumHeight(Ui.dp(this, 58));
-      item.addView(Ui.icon(this, icons[i], 22, i == tab ? Ui.MINT : Ui.MUTED));
-      Ui.space(item, 4);
-      item.addView(Ui.text(this, titles[i], 11, i == tab ? Ui.MINT : Ui.MUTED));
-      item.setContentDescription(titles[i]);
+      item.setMinimumHeight(Ui.dp(this, 54));
+      if (i == tab) item.setBackground(Ui.bg(Ui.SELECTED, 0, 28, this));
+      item.addView(Ui.icon(this, icons[i], 21, i == tab ? Ui.ON_SELECTED : Ui.MUTED));
+      Ui.space(item, 3);
+      item.addView(Ui.text(this, titles[i], 11, i == tab ? Ui.ON_SELECTED : Ui.MUTED));
+      item.setTag("nav_" + titles[i].toLowerCase(Locale.ROOT));
+      item.setSelected(i == tab);
+      item.setContentDescription("Navigate to " + titles[i]);
       item.setOnClickListener(
           v -> {
-            tab = index;
+            tab = destination;
             render();
           });
-      nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+      capsule.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
     }
-    root.addView(nav);
+    int width =
+        Math.min(
+            Ui.dp(this, 320), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 40));
+    FrameLayout.LayoutParams fp =
+        new FrameLayout.LayoutParams(width, Ui.dp(this, 66), Gravity.CENTER);
+    footer.addView(capsule, fp);
+    root.addView(footer, new LinearLayout.LayoutParams(-1, Ui.dp(this, 88)));
     updateLive();
   }
 
   private void header(String title, String subtitle) {
-    LinearLayout row = Ui.row(this);
-    Ui.grow(row, Ui.bold(this, title, 27, Ui.TEXT));
-    LinearLayout gear = Ui.col(this);
-    gear.setGravity(Gravity.CENTER);
-    gear.addView(Ui.icon(this, "settings", 24, Ui.MUTED));
-    gear.setContentDescription("Settings");
-    gear.setOnClickListener(v -> settings());
-    row.addView(gear, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-    body.addView(row);
-    if (!subtitle.isEmpty()) body.addView(Ui.text(this, subtitle, 14, Ui.MUTED));
+    LinearLayout brand = Ui.row(this);
+    ImageView logo = new ImageView(this);
+    logo.setImageResource(R.drawable.ic_mark);
+    brand.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26)));
+    TextView word = Ui.bold(this, "FORGE", 13, Ui.TEXT);
+    Ui.pad(word, 8, 0, 0, 0);
+    Ui.grow(brand, word);
+    String person = data.optString("name", "J").trim();
+    TextView avatar =
+        Ui.bold(
+            this,
+            person.isEmpty() ? "J" : person.substring(0, 1).toUpperCase(Locale.ROOT),
+            14,
+            0xFF25294C);
+    avatar.setGravity(Gravity.CENTER);
+    avatar.setBackground(Ui.bg(0xFFEDC2A5, 0, 24, this));
+    avatar.setContentDescription("Profile and settings");
+    avatar.setTag("profile");
+    avatar.setOnClickListener(v -> profile());
+    brand.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+    body.addView(brand);
+    Ui.space(body, 16);
+    LinearLayout heading = Ui.row(this);
+    Ui.grow(heading, Ui.bold(this, title, 29, Ui.TEXT));
+    if (tab == 1) heading.addView(Ui.action(this, "+", () -> taskEditor(selectedDate, null, null)));
+    else if (tab == 0) heading.addView(Ui.action(this, "•••", this::dayActions));
+    body.addView(heading);
+    if (!subtitle.isEmpty()) {
+      TextView sub = Ui.text(this, subtitle, 14, Ui.MUTED);
+      if (tab == 1) {
+        sub.setContentDescription("Choose a date");
+        sub.setOnClickListener(v -> pickDate());
+      }
+      body.addView(sub);
+    }
     Ui.space(body, 22);
   }
 
   private void today() {
-    int h = LocalTime.now().getHour();
-    String greeting = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
     header(
-        greeting + ", " + data.optString("name", "Joel"),
+        "Today",
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)));
-    long now = System.currentTimeMillis();
-    JSONObject outing = Engine.object(data, "outing");
-    if (Engine.outing(data, now)) {
-      LinearLayout panel = Ui.panel(this);
-      panel.addView(Ui.icon(this, "arrow", 26, Ui.MINT));
-      Ui.label(panel, "PLANS ADJUSTED");
-      panel.addView(Ui.bold(this, outing.optString("reason", "Outing"), 25, Ui.TEXT));
-      panel.addView(Ui.text(this, "Until " + epochTime(outing.optLong("end")), 16, Ui.MUTED));
-      Ui.space(panel, 16);
+    if (Engine.outing(data, System.currentTimeMillis())) {
+      JSONObject o = Engine.object(data, "outing");
+      LinearLayout p = Ui.glassPanel(this);
+      Ui.label(p, "PLANS ADJUSTED");
+      p.addView(Ui.bold(this, o.optString("reason", "Outing"), 25, Ui.TEXT));
+      p.addView(Ui.text(this, "Until " + epochTime(o.optLong("end")), 15, Ui.MUTED));
+      Ui.space(p, 18);
       Ui.buttons(
-          panel,
+          p,
           Ui.button(
               this,
               "I’m back",
@@ -215,122 +255,151 @@ public class MainActivity extends Activity {
                         Engine.history(d, "Returned from outing", System.currentTimeMillis());
                       })),
           Ui.button(this, "Extend", false, this::extendOuting));
-      Ui.addPanel(body, panel);
+      Ui.addPanel(body, p);
     } else {
       JSONObject current = Engine.current(data, LocalDateTime.now());
-      if (current == null) {
-        LinearLayout p = Ui.panel(this);
+      if (current != null) currentCard(current);
+      else {
+        LinearLayout p = Ui.glassPanel(this);
         p.addView(Ui.bold(this, "Room to breathe.", 25, Ui.TEXT));
-        p.addView(
-            Ui.text(
-                this,
-                "Your day has no remaining activities. Review today or plan tomorrow.",
-                14,
-                Ui.MUTED));
-        p.addView(Ui.action(this, "Evening review", this::review));
+        p.addView(Ui.text(this, "Review your day or plan what comes next.", 14, Ui.MUTED));
+        Ui.space(p, 16);
+        p.addView(Ui.button(this, "Review day", true, this::review));
         Ui.addPanel(body, p);
-      } else currentCard(current);
+      }
     }
     JSONObject current = Engine.current(data, LocalDateTime.now());
     JSONObject next =
         Engine.next(data, LocalDateTime.now(), current == null ? "" : current.optString("id"));
     if (next != null) {
-      LinearLayout n = Ui.panel(this);
       LinearLayout row = Ui.row(this);
-      Ui.grow(row, Ui.text(this, "NEXT  ·  " + next.optString("title"), 14, Ui.TEXT));
+      Ui.pad(row, 0, 10, 0, 10);
+      row.addView(Ui.text(this, "Up next   ", 12, Ui.MUTED));
+      Ui.grow(row, Ui.text(this, next.optString("title"), 14, Ui.TEXT));
       row.addView(Ui.text(this, Engine.time(next.optInt("start")), 12, Ui.MUTED));
-      n.addView(row);
-      Ui.addPanel(body, n);
+      row.setMinimumHeight(Ui.dp(this, 48));
+      row.setOnClickListener(v -> taskDetails(Engine.date(), next.optString("id")));
+      body.addView(row);
     }
+    Ui.line(body);
     int[] counts = Engine.essentialCounts(data, LocalDate.now());
-    LinearLayout heading = Ui.row(this);
-    Ui.grow(heading, Ui.bold(this, "Daily essentials", 20, Ui.TEXT));
-    heading.addView(Ui.text(this, counts[0] + " of " + counts[1], 12, Ui.MUTED));
-    body.addView(heading);
-    Ui.space(body, 12);
-    LinearLayout essentials = Ui.panel(this);
-    int essential = 0;
+    LinearLayout title = Ui.row(this);
+    Ui.grow(title, Ui.bold(this, "Your essentials", 20, Ui.TEXT));
+    title.addView(Ui.text(this, counts[0] + " of " + counts[1], 12, Ui.MUTED));
+    body.addView(title);
+    Ui.space(body, 8);
+    int count = 0;
     for (JSONObject t : Engine.tasks(data, LocalDate.now()))
       if (t.optBoolean("essential")) {
-        if (essential++ > 0) Ui.line(essentials);
-        taskRow(essentials, t, LocalDate.now());
+        count++;
+        LinearLayout row = Ui.row(this);
+        boolean done = "done".equals(t.optString("status"));
+        CheckBox check = new CheckBox(this);
+        check.setButtonTintList(
+            android.content.res.ColorStateList.valueOf(done ? Ui.MINT : Ui.MUTED));
+        check.setChecked(done);
+        check.setContentDescription((done ? "Reopen " : "Complete ") + t.optString("title"));
+        row.addView(check, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 54)));
+        check.setOnClickListener(
+            v -> {
+              check.setChecked(done);
+              if (done)
+                Ui.confirm(
+                    this,
+                    "Reopen activity?",
+                    "The correction stays in your history.",
+                    () ->
+                        edit(
+                            d -> {
+                              Engine.put(
+                                  Engine.findTask(d, Engine.date(), t.optString("id")),
+                                  "status",
+                                  "pending");
+                              Engine.history(
+                                  d,
+                                  "Reopened: " + t.optString("title"),
+                                  System.currentTimeMillis());
+                            }));
+              else if (Engine.actionable(t)) finishTask(Engine.date(), t.optString("id"));
+              else taskDetails(Engine.date(), t.optString("id"));
+            });
+        TextView label = Ui.text(this, t.optString("title"), 15, Ui.TEXT);
+        label.setMinHeight(Ui.dp(this, 54));
+        label.setGravity(Gravity.CENTER_VERTICAL);
+        label.setOnClickListener(v -> taskDetails(Engine.date(), t.optString("id")));
+        Ui.grow(row, label);
+        body.addView(row);
+        View divider = new View(this);
+        divider.setBackgroundColor(Ui.LINE);
+        body.addView(divider, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)));
       }
-    if (essential == 0)
-      essentials.addView(
-          Ui.text(
-              this, "Mark up to three activities as essentials in your schedule.", 14, Ui.MUTED));
-    Ui.addPanel(body, essentials);
-    body.addView(Ui.button(this, "Plans changed", false, this::exception));
-    Ui.space(body, 10);
-    Ui.buttons(
-        body,
-        Ui.action(this, "Adjust remaining day", this::recovery),
-        Ui.action(this, "Low-energy day", this::lowEnergy));
-    Ui.space(body, 6);
-    Ui.buttons(
-        body,
-        Ui.action(this, "Morning launch", this::morning),
-        Ui.action(this, "Evening review", this::review));
-    body.addView(Ui.action(this, "Ideas for later", this::inbox));
+    if (count == 0) body.addView(Ui.text(this, "Choose your essentials in Plan.", 14, Ui.MUTED));
+    Ui.space(body, 12);
+    body.addView(Ui.action(this, "Plans changed?", this::exception));
   }
 
   private void currentCard(JSONObject t) {
     JSONObject f = Engine.object(data, "focus");
     boolean linked = t.optString("id").equals(f.optString("taskId"));
     String taskDate = linked ? f.optString("date") : Engine.date();
-    LinearLayout p = Ui.panel(this);
-    p.addView(
+    LinearLayout p = Ui.glassPanel(this);
+    p.setTag("current_activity");
+    LinearLayout top = Ui.row(this);
+    String state =
+        linked
+            ? (f.optBoolean("running") ? "FOCUSING" : "PAUSED")
+            : t.optInt("start") > Engine.minute(LocalTime.now())
+                ? "UP NEXT"
+                : t.optInt("start") + t.optInt("duration") <= Engine.minute(LocalTime.now())
+                    ? "MISSED"
+                    : "NOW";
+    Ui.grow(
+        top,
         Ui.text(
             this,
-            (linked ? "FOCUS SESSION" : "SCHEDULED")
+            state
                 + " · "
                 + Engine.time(t.optInt("start"))
                 + "–"
                 + Engine.time(t.optInt("start") + t.optInt("duration")),
-            12,
+            11,
             Ui.MINT));
+    top.addView(Ui.action(this, "•••", () -> taskDetails(taskDate, t.optString("id"))));
+    p.addView(top);
+    p.addView(Ui.bold(this, t.optString("title"), 25, Ui.TEXT));
     Ui.space(p, 8);
-    p.addView(Ui.bold(this, t.optString("title"), 27, Ui.TEXT));
-    Ui.space(p, 12);
-    liveTimer = Ui.bold(this, "", 30, Ui.TEXT);
-    p.addView(liveTimer);
-    p.addView(
-        Ui.text(
-            this,
-            linked
-                ? (f.optBoolean("small")
-                    ? "Five-minute small step"
-                    : f.optBoolean("running") ? "Focused time is being recorded" : "Session paused")
-                : Engine.status(data, t, LocalDateTime.now())
-                    + " · "
-                    + t.optInt("duration")
-                    + " minutes planned",
-            13,
-            Ui.MUTED));
-    Ui.space(p, 16);
-    Runnable start =
-        () ->
-            edit(
-                d ->
-                    Engine.startFocus(
-                        d, taskDate, t.optString("id"), false, System.currentTimeMillis()));
-    Ui.buttons(
-        p,
+    if (linked) {
+      liveTimer = Ui.bold(this, "", 28, Ui.TEXT);
+      p.addView(liveTimer);
+    } else p.addView(Ui.text(this, t.optInt("duration") + " min planned", 14, Ui.MUTED));
+    if (linked && f.optBoolean("small"))
+      p.addView(Ui.text(this, "Five-minute small step", 12, Ui.MUTED));
+    Ui.space(p, 18);
+    TextView start =
         Ui.button(
             this,
-            linked && f.optBoolean("running") ? "Pause" : linked ? "Resume" : "Start",
+            linked && f.optBoolean("running") ? "Pause" : linked ? "Resume" : "Start focus",
             true,
             () -> {
               if (linked && f.optBoolean("running"))
                 edit(d -> Engine.pauseFocus(d, System.currentTimeMillis()));
-              else start.run();
-            }),
-        Ui.button(
-            this,
-            linked && f.optBoolean("small") ? "Finish small step" : "Finish",
-            false,
-            () -> finishTask(taskDate, t.optString("id"))));
-    p.addView(Ui.action(this, "Task details", () -> taskDetails(taskDate, t.optString("id"))));
+              else
+                edit(
+                    d ->
+                        Engine.startFocus(
+                            d, taskDate, t.optString("id"), false, System.currentTimeMillis()));
+            });
+    start.setTag("focus_primary");
+    if (linked)
+      Ui.buttons(
+          p,
+          start,
+          Ui.button(
+              this,
+              f.optBoolean("small") ? "Finish step" : "Finish",
+              false,
+              () -> finishTask(taskDate, t.optString("id"))));
+    else p.addView(start, new LinearLayout.LayoutParams(-1, -2));
     Ui.addPanel(body, p);
   }
 
@@ -345,12 +414,169 @@ public class MainActivity extends Activity {
     }
     if (liveTimer == null) return;
     JSONObject f = Engine.object(d, "focus");
-    if (f.optString("taskId").isEmpty()) liveTimer.setText("Ready when you are");
-    else {
-      long left = f.optLong("targetMs") - Engine.elapsed(f, System.currentTimeMillis());
-      liveTimer.setText(
-          left > 0 ? Engine.duration(left + 59999) + " left" : "Session time reached");
+    long left = f.optLong("targetMs") - Engine.elapsed(f, System.currentTimeMillis());
+    liveTimer.setText(left > 0 ? Engine.duration(left + 59999) + " left" : "Session time reached");
+  }
+
+  private void dayActions() {
+    String[] choices = {
+      "Morning launch", "Evening review", "Adjust remaining day", "Low-energy day"
+    };
+    new AlertDialog.Builder(this)
+        .setTitle("Your day")
+        .setItems(
+            choices,
+            (d, i) -> {
+              if (i == 0) morning();
+              else if (i == 1) review();
+              else if (i == 2) recovery();
+              else lowEnergy();
+            })
+        .show();
+  }
+
+  private void profile() {
+    Ui.sheet(
+        this,
+        data.optString("name", "Your profile"),
+        p -> {
+          p.addView(Ui.button(this, "Appearance", false, this::appearance));
+          Ui.space(p, 8);
+          p.addView(Ui.button(this, "Settings", false, this::settings));
+          Ui.space(p, 8);
+          p.addView(Ui.action(this, "Morning launch", this::morning));
+          p.addView(Ui.action(this, "Evening review", this::review));
+          p.addView(
+              Ui.action(
+                  this,
+                  "Progress & history",
+                  () -> {
+                    Ui.closeDialogs(this);
+                    tab = 2;
+                    lifePage = 2;
+                    render();
+                  }));
+        });
+  }
+
+  private void appearance() {
+    String selected = ThemePalette.normalize(Store.read(this).optString("theme", "system"));
+    final Dialog[] dialog = new Dialog[1];
+    dialog[0] =
+        Ui.sheet(
+            this,
+            "Appearance",
+            p -> {
+              p.addView(Ui.text(this, "Choose your look.", 15, Ui.MUTED));
+              Ui.space(p, 20);
+              LinearLayout preview = Ui.glassPanel(this);
+              preview.addView(Ui.bold(this, "Your day, with direction.", 20, Ui.TEXT));
+              preview.addView(Ui.text(this, "A calm space for your next step.", 14, Ui.MUTED));
+              Ui.addPanel(p, preview);
+              String[] names = {"Light", "Dark", "System"},
+                  modes = {"light", "dark", "system"},
+                  icons = {"sun", "moon", "grid"};
+              for (int i = 0; i < 3; i++) {
+                final String mode = modes[i];
+                LinearLayout row = Ui.row(this);
+                Ui.pad(row, 12, 0, 12, 0);
+                row.setMinimumHeight(Ui.dp(this, 60));
+                boolean active = mode.equals(selected);
+                if (active)
+                  row.setBackground(Ui.bg(Ui.DARK ? 0x333E468A : 0xFFE5E6FD, 0, 14, this));
+                row.addView(Ui.icon(this, icons[i], 22, Ui.MUTED));
+                TextView label = Ui.bold(this, "   " + names[i], 16, Ui.TEXT);
+                Ui.grow(row, label);
+                row.addView(Ui.text(this, active ? "●" : "○", 24, active ? Ui.MINT : Ui.MUTED));
+                row.setTag("theme_" + mode);
+                row.setContentDescription("Use " + names[i] + " theme");
+                row.setOnClickListener(
+                    v -> {
+                      if (!mode.equals(selected)) {
+                        Store.edit(this, d -> Engine.put(d, "theme", mode));
+                        Ui.closeDialogs(this);
+                        recreate();
+                      }
+                    });
+                p.addView(row);
+              }
+              Ui.space(p, 16);
+              p.addView(
+                  Ui.text(
+                      this,
+                      "System follows your phone’s theme. Widgets follow this choice too.",
+                      13,
+                      Ui.MUTED));
+            });
+  }
+
+  private void life() {
+    header(
+        lifePage == 2 ? "Your progress" : "Life",
+        lifePage == 2 ? "An honest record. A useful next step." : "Small habits. Steady progress.");
+    if (lifePage == 2) {
+      body.addView(
+          Ui.action(
+              this,
+              "← Rules & goals",
+              () -> {
+                lifePage = 0;
+                render();
+              }));
+      progress();
+      return;
     }
+    LinearLayout tabs = Ui.row(this);
+    for (int i = 0; i < 2; i++) {
+      final int page = i;
+      TextView label =
+          Ui.button(
+              this,
+              i == 0 ? "Rules" : "Goals",
+              false,
+              () -> {
+                lifePage = page;
+                render();
+              });
+      label.setTag(i == 0 ? "life_rules" : "life_goals");
+      label.setBackground(
+          Ui.bg(
+              i == lifePage
+                  ? (Ui.DARK ? 0x333F468A : 0xFFE4E5FC)
+                  : android.graphics.Color.TRANSPARENT,
+              0,
+              20,
+              this));
+      label.setTextColor(i == lifePage ? Ui.MINT : Ui.MUTED);
+      tabs.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+    body.addView(tabs);
+    Ui.space(body, 18);
+    if (lifePage == 1) goals();
+    else rules();
+    Ui.space(body, 14);
+    utilityRow("Weekly review", "progress", this::weeklyReview);
+    utilityRow("Ideas inbox", "rules", this::inbox);
+    utilityRow(
+        "Progress & history",
+        "goals",
+        () -> {
+          lifePage = 2;
+          render();
+        });
+  }
+
+  private void utilityRow(String label, String icon, Runnable action) {
+    Ui.line(body);
+    LinearLayout row = Ui.row(this);
+    row.setMinimumHeight(Ui.dp(this, 48));
+    row.addView(Ui.icon(this, icon, 20, Ui.MUTED));
+    TextView t = Ui.text(this, "   " + label, 15, Ui.TEXT);
+    Ui.grow(row, t);
+    row.addView(Ui.text(this, "›", 24, Ui.MUTED));
+    row.setOnClickListener(v -> action.run());
+    row.setContentDescription(label);
+    body.addView(row);
   }
 
   private void finishTask(String date, String id) {
@@ -373,87 +599,157 @@ public class MainActivity extends Activity {
       Store.edit(this, d -> Engine.day(d, selectedDate));
       data = Store.read(this);
     }
+    if (!selectedDate.toString().equals(renderedDate)) {
+      showCompleted = false;
+      renderedDate = selectedDate.toString();
+    }
     header(
-        "Your schedule",
-        selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)));
-    Ui.buttons(
-        body,
-        Ui.button(
-            this,
-            "Today",
-            selectedDate.equals(LocalDate.now()),
-            () -> {
-              selectedDate = LocalDate.now();
-              render();
-            }),
-        Ui.button(
-            this,
-            "Tomorrow",
-            selectedDate.equals(LocalDate.now().plusDays(1)),
-            () -> {
-              selectedDate = LocalDate.now().plusDays(1);
-              render();
-            }),
-        Ui.button(
-            this,
-            "Date",
-            false,
-            () ->
-                new DatePickerDialog(
-                        this,
-                        (v, y, m, d) -> {
-                          selectedDate = LocalDate.of(y, m + 1, d);
-                          render();
-                        },
-                        selectedDate.getYear(),
-                        selectedDate.getMonthValue() - 1,
-                        selectedDate.getDayOfMonth())
-                    .show()));
-    Ui.space(body, 14);
-    JSONObject day = Engine.day(data, selectedDate);
-    LinearLayout r = Ui.row(this);
+        "Your plan", selectedDate.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)));
+    LinearLayout week = Ui.row(this);
+    LocalDate monday =
+        selectedDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    for (int i = 0; i < 7; i++) {
+      LocalDate date = monday.plusDays(i);
+      LinearLayout day = Ui.col(this);
+      day.setGravity(Gravity.CENTER);
+      Ui.pad(day, 0, 8, 0, 8);
+      boolean active = date.equals(selectedDate);
+      if (active) day.setBackground(Ui.bg(Ui.SELECTED, 0, 16, this));
+      int color = active ? Ui.ON_SELECTED : Ui.MUTED;
+      day.addView(
+          Ui.text(
+              this,
+              date.getDayOfWeek().getDisplayName(java.time.format.TextStyle.NARROW, Locale.ENGLISH),
+              11,
+              color));
+      day.addView(Ui.bold(this, String.valueOf(date.getDayOfMonth()), 15, color));
+      day.setMinimumHeight(Ui.dp(this, 54));
+      day.setTag("day_" + date);
+      day.setContentDescription(date.toString());
+      day.setOnClickListener(
+          v -> {
+            selectedDate = date;
+            render();
+          });
+      week.addView(day, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+    body.addView(week);
+    Ui.space(body, 16);
+    JSONObject today = Engine.day(data, selectedDate);
+    LinearLayout controls = Ui.row(this);
     Ui.grow(
-        r, Ui.button(this, day.optString("routine", "Workday") + " ▾", false, this::chooseRoutine));
-    r.addView(Ui.action(this, "+ Add", () -> taskEditor(selectedDate, null, null)));
-    body.addView(r);
+        controls,
+        Ui.button(this, today.optString("routine", "Workday") + " ▾", false, this::chooseRoutine));
+    TextView adjust = Ui.action(this, "Adjust day", this::planActions);
+    controls.addView(adjust);
+    body.addView(controls);
+    if (today.optBoolean("adjusted")) {
+      Ui.space(body, 8);
+      body.addView(Ui.text(this, "Adjusted day", 12, Ui.MINT));
+    }
+    int completed = 0;
+    for (JSONObject t : Engine.tasks(data, selectedDate))
+      if ("done".equals(t.optString("status"))) completed++;
+    if (completed > 0) {
+      TextView earlier =
+          Ui.action(
+              this,
+              (showCompleted ? "⌃" : "⌄") + "  " + completed + " completed",
+              () -> {
+                showCompleted = !showCompleted;
+                render();
+              });
+      earlier.setTag("plan_completed_toggle");
+      body.addView(earlier);
+    }
+    Ui.space(body, 12);
+    for (JSONObject task : Engine.tasks(data, selectedDate))
+      if (showCompleted || !"done".equals(task.optString("status"))) {
+        LinearLayout row = Ui.row(this);
+        Ui.pad(row, 8, 12, 8, 12);
+        boolean active =
+            task.optString("id").equals(Engine.object(data, "focus").optString("taskId"));
+        if (active) row.setBackground(Ui.bg(Ui.DARK ? 0x333F468A : 0xFFE6E7FB, 0, 14, this));
+        TextView dot = Ui.text(this, "●", 13, active ? Ui.MINT : Ui.MUTED);
+        row.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 26), -2));
+        LinearLayout info = Ui.col(this);
+        info.addView(
+            Ui.text(this, Engine.time(task.optInt("start")), 12, active ? Ui.MINT : Ui.MUTED));
+        info.addView(Ui.bold(this, task.optString("title"), 16, Ui.TEXT));
+        String status = task.optString("status");
+        String desc = task.optInt("duration") + " min";
+        if (!"pending".equals(status))
+          desc += " · " + Engine.status(data, task, selectedDate.atTime(LocalTime.now()));
+        else if (selectedDate.isBefore(LocalDate.now())
+            || (selectedDate.equals(LocalDate.now())
+                && task.optInt("start") + task.optInt("duration")
+                    <= Engine.minute(LocalTime.now()))) desc += " · Missed";
+        info.addView(Ui.text(this, desc, 12, Ui.MUTED));
+        Ui.grow(row, info);
+        row.setOnClickListener(v -> taskDetails(selectedDate.toString(), task.optString("id")));
+        body.addView(row);
+      }
     Ui.space(body, 8);
-    if (day.optBoolean("adjusted"))
-      body.addView(Ui.text(this, "Adjusted day · original changes remain in history", 12, Ui.MINT));
-    body.addView(
-        Ui.action(
+    LinearLayout night = Ui.row(this);
+    Ui.pad(night, 8, 12, 8, 12);
+    night.addView(Ui.icon(this, "moon", 20, Ui.MINT));
+    LinearLayout info = Ui.col(this);
+    Ui.pad(info, 14, 0, 0, 0);
+    info.addView(Ui.bold(this, "Sleep Mode", 16, Ui.TEXT));
+    info.addView(
+        Ui.text(
             this,
-            day.optBoolean("committed") ? "✓ Today’s plan is committed" : "Commit to this plan",
-            () ->
+            Engine.time(data.optInt("sleepStart"))
+                + "–"
+                + Engine.time(data.optInt("sleepEnd"))
+                + (data.optBoolean("sleepEnabled") ? "" : " · Off"),
+            12,
+            Ui.MUTED));
+    Ui.grow(night, info);
+    night.setOnClickListener(v -> sleepSettings());
+    body.addView(night);
+  }
+
+  private void pickDate() {
+    new DatePickerDialog(
+            this,
+            (v, y, m, d) -> {
+              selectedDate = LocalDate.of(y, m + 1, d);
+              render();
+            },
+            selectedDate.getYear(),
+            selectedDate.getMonthValue() - 1,
+            selectedDate.getDayOfMonth())
+        .show();
+  }
+
+  private void planActions() {
+    new AlertDialog.Builder(this)
+        .setTitle("Adjust your plan")
+        .setItems(
+            new String[] {
+              "Outing or interruption",
+              "Recover remaining day",
+              "Low-energy day",
+              "Commit to this plan",
+              "Manage routines",
+              "Choose another date"
+            },
+            (dialog, i) -> {
+              if (i == 0) exception();
+              else if (i == 1) recovery();
+              else if (i == 2) lowEnergy();
+              else if (i == 3)
                 edit(
                     d -> {
                       Engine.put(Engine.day(d, selectedDate), "committed", true);
                       Engine.history(
                           d, "Committed to plan for " + selectedDate, System.currentTimeMillis());
-                    })));
-    for (JSONObject t : Engine.tasks(data, selectedDate)) {
-      LinearLayout p = Ui.panel(this);
-      taskRow(p, t, selectedDate);
-      Ui.addPanel(body, p);
-    }
-    LinearLayout night = Ui.panel(this);
-    LinearLayout row = Ui.row(this);
-    row.addView(Ui.icon(this, "moon", 22, Ui.MINT));
-    TextView l = Ui.bold(this, "  Sleep Mode", 16, Ui.TEXT);
-    Ui.grow(row, l);
-    row.addView(Ui.text(this, Engine.time(data.optInt("sleepStart")), 13, Ui.MUTED));
-    night.addView(row);
-    night.addView(
-        Ui.text(
-            this,
-            "Until "
-                + Engine.time(data.optInt("sleepEnd"))
-                + " · "
-                + (data.optBoolean("sleepEnabled") ? "scheduled" : "off"),
-            13,
-            Ui.MUTED));
-    night.setOnClickListener(v -> sleepSettings());
-    Ui.addPanel(body, night);
-    body.addView(Ui.action(this, "Manage reusable routines", this::routines));
+                    });
+              else if (i == 4) routines();
+              else pickDate();
+            })
+        .show();
   }
 
   private void taskRow(LinearLayout parent, JSONObject t, LocalDate date) {
@@ -896,31 +1192,10 @@ public class MainActivity extends Activity {
   }
 
   private void rules() {
-    header("My rules", "Small commitments. Consistent action.");
-    LocalDate start =
-        LocalDate.now()
-            .with(
-                java.time.temporal.TemporalAdjusters.previousOrSame(
-                    DayOfWeek.of(data.optInt("weekStart", 1))));
-    body.addView(
-        Ui.text(
-            this,
-            "Week of "
-                + start.format(DateTimeFormatter.ofPattern("d MMM"))
-                + " · resets "
-                + DayOfWeek.of(data.optInt("weekStart", 1))
-                    .getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH),
-            13,
-            Ui.MUTED));
-    Ui.space(body, 16);
+    Ui.label(body, "YOUR COMMITMENTS");
     JSONArray rules = Engine.array(data, "rules");
     for (int i = 0; i < rules.length(); i++) {
       JSONObject rule = rules.optJSONObject(i);
-      LinearLayout p = Ui.panel(this);
-      LinearLayout r = Ui.row(this);
-      Ui.grow(r, Ui.bold(this, rule.optString("name"), 20, Ui.TEXT));
-      r.addView(Ui.action(this, "Edit", () -> ruleEditor(rule)));
-      p.addView(r);
       String kind = rule.optString("kind");
       boolean screen = "screen".equals(kind), minimum = "minimum".equals(kind);
       int target = rule.optInt("target");
@@ -928,77 +1203,117 @@ public class MainActivity extends Activity {
           screen
               ? Apps.ruleUsage(this, rule) / 60000
               : Engine.ruleCount(data, rule, LocalDate.now());
-      p.addView(
+      LinearLayout row = Ui.row(this);
+      Ui.pad(row, 0, 12, 0, 12);
+      row.addView(Ui.icon(this, minimum ? "goals" : screen ? "clock" : "rules", 22, Ui.MUTED));
+      LinearLayout info = Ui.col(this);
+      Ui.pad(info, 12, 0, 8, 0);
+      info.addView(Ui.bold(this, rule.optString("name"), 16, Ui.TEXT));
+      String period = "day".equals(rule.optString("period")) ? "day" : "week";
+      info.addView(
           Ui.text(
               this,
               screen
-                  ? target
-                      + " min daily · "
-                      + (Apps.usageEnabled(this) ? used + " min used" : "usage permission required")
+                  ? target + " min daily"
                   : (minimum ? "At least " : "Up to ")
                       + target
-                      + (minimum ? " days" : " uses")
-                      + " per "
-                      + rule.optString("period"),
-              13,
+                      + (minimum ? " days a " : " uses a ")
+                      + period,
+              12,
               Ui.MUTED));
-      Ui.space(p, 10);
-      p.addView(
-          Ui.bold(
+      Ui.grow(row, info);
+      String label =
+          screen
+              ? (Apps.usageEnabled(this) ? Math.max(0, target - used) + " min" : "Enable")
+              : minimum ? used + " / " + target : Math.max(0, target - used) + " left";
+      TextView count = Ui.bold(this, label, 13, Ui.MINT);
+      row.addView(count);
+      TextView log =
+          Ui.action(
               this,
-              screen
-                  ? Math.max(0, target - used) + " min remaining"
-                  : minimum
-                      ? used + " of " + target + " days"
-                      : Math.max(0, target - used)
-                          + " available"
-                          + (used > target ? " · " + (used - target) + " over limit" : ""),
-              18,
-              Ui.MINT));
-      Ui.space(p, 12);
-      if (screen) {
-        p.addView(
-            Ui.action(
-                this,
-                Apps.usageEnabled(this) ? "Choose restricted apps" : "Enable usage access",
-                () -> {
-                  if (Apps.usageEnabled(this))
-                    appPicker(
-                        "Rule apps",
-                        rule.optJSONArray("packages"),
-                        a ->
-                            edit(
-                                d -> {
-                                  JSONObject found = findRule(d, rule.optString("id"));
-                                  Engine.put(found, "packages", a);
-                                }));
-                  else
-                    safeStart(
-                        new Intent(
-                            Settings.ACTION_USAGE_ACCESS_SETTINGS,
-                            Uri.parse("package:" + getPackageName())));
-                }));
-      } else {
-        Ui.buttons(
-            p,
-            Ui.button(
-                this,
-                minimum ? "Log today" : "Use allowance",
-                true,
-                () -> {
-                  if (!minimum && used >= target)
-                    Ui.confirm(
-                        this,
-                        "Weekly allowance used",
-                        "Log another use honestly? This keeps the previous entries.",
-                        () -> edit(d -> Engine.logRule(d, rule.optString("id"), LocalDate.now())));
-                  else edit(d -> Engine.logRule(d, rule.optString("id"), LocalDate.now()));
-                }),
-            Ui.button(this, "History", false, () -> ruleHistory(rule)));
-      }
-      Ui.addPanel(body, p);
+              screen ? "›" : "+",
+              () -> {
+                if (screen) ruleDetails(rule);
+                else logRule(rule);
+              });
+      log.setContentDescription(
+          screen ? "Open " + rule.optString("name") : "Log " + rule.optString("name"));
+      row.addView(log);
+      row.setOnClickListener(v -> ruleDetails(rule));
+      body.addView(row);
+      View line = new View(this);
+      line.setBackgroundColor(Ui.LINE);
+      body.addView(line, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)));
     }
-    body.addView(Ui.button(this, "+ Add a rule", false, () -> ruleEditor(null)));
+    body.addView(Ui.action(this, "+ Add rule", () -> ruleEditor(null)));
+  }
+
+  private void logRule(JSONObject rule) {
+    JSONObject d = Store.read(this);
+    int used = Engine.ruleCount(d, rule, LocalDate.now());
+    boolean minimum = "minimum".equals(rule.optString("kind"));
+    if (minimum) {
+      JSONObject today = Engine.copy(rule);
+      Engine.put(today, "period", "day");
+      if (Engine.ruleCount(d, today, LocalDate.now()) > 0) {
+        Ui.toast(this, "Already logged today. Correct accidental entries in History.");
+        return;
+      }
+    }
+    if (!minimum && used >= rule.optInt("target"))
+      Ui.confirm(
+          this,
+          "Allowance already used",
+          "Log another use honestly? Previous entries stay saved.",
+          () -> edit(x -> Engine.logRule(x, rule.optString("id"), LocalDate.now())));
+    else edit(x -> Engine.logRule(x, rule.optString("id"), LocalDate.now()));
+  }
+
+  private void ruleDetails(JSONObject rule) {
+    Ui.sheet(
+        this,
+        rule.optString("name"),
+        p -> {
+          if ("screen".equals(rule.optString("kind"))) {
+            p.addView(
+                Ui.text(
+                    this,
+                    "Daily app usage: " + Engine.duration(Apps.ruleUsage(this, rule)),
+                    15,
+                    Ui.MUTED));
+            p.addView(
+                Ui.button(
+                    this,
+                    Apps.usageEnabled(this) ? "Choose limited apps" : "Enable usage access",
+                    true,
+                    () -> {
+                      if (Apps.usageEnabled(this))
+                        appPicker(
+                            "Rule apps",
+                            Engine.array(rule, "packages"),
+                            a ->
+                                edit(
+                                    d ->
+                                        Engine.put(
+                                            findRule(d, rule.optString("id")), "packages", a)));
+                      else
+                        safeStart(
+                            new Intent(
+                                Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    }));
+          } else {
+            p.addView(
+                Ui.button(
+                    this,
+                    "minimum".equals(rule.optString("kind")) ? "Log today" : "Use allowance",
+                    true,
+                    () -> logRule(rule)));
+            p.addView(Ui.action(this, "History & corrections", () -> ruleHistory(rule)));
+          }
+          Ui.space(p, 12);
+          p.addView(Ui.action(this, "Edit rule", () -> ruleEditor(rule)));
+        });
   }
 
   private JSONObject findRule(JSONObject d, String id) {
@@ -1159,7 +1474,7 @@ public class MainActivity extends Activity {
   }
 
   private void goals() {
-    header("Your goals", "Give daily effort a direction.");
+
     JSONArray a = Engine.array(data, "goals");
     if (a.length() == 0) {
       LinearLayout p = Ui.panel(this);
@@ -1312,7 +1627,7 @@ public class MainActivity extends Activity {
   }
 
   private void progress() {
-    header("Your progress", "An honest record. A useful next step.");
+
     int total = 0, done = 0, excused = 0, adjusted = 0;
     long focused = 0;
     Map<String, Integer> missed = new LinkedHashMap<>();
@@ -2070,7 +2385,8 @@ public class MainActivity extends Activity {
         this,
         "Settings",
         p -> {
-          p.addView(Ui.text(this, "FORGE 1.0.0 · Native Android · Offline", 13, Ui.MUTED));
+          p.addView(Ui.text(this, "FORGE 1.1.0 · Native Android · Offline", 13, Ui.MUTED));
+          p.addView(Ui.action(this, "Appearance", this::appearance));
           Ui.space(p, 12);
           p.addView(Ui.button(this, "Sleep schedule & allowed apps", false, this::sleepSettings));
           Ui.space(p, 10);

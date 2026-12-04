@@ -124,7 +124,7 @@ final class Scheduler {
     Intent open = new Intent(c, sleep ? SleepActivity.class : MainActivity.class);
     Notification.Builder n =
         new Notification.Builder(c, CHANNEL)
-            .setSmallIcon(R.drawable.ic_forge)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(new Notification.BigTextStyle().bigText(message))

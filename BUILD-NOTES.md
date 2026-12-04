@@ -1,28 +1,9 @@
-# FORGE 1.0.0 — build notes
+# FORGE 1.1.0 — UI redesign
 
-- Application ID: `com.joel.forge`
-- Android requirement: Android 9 / API 28 or newer
-- Target: Android 15 / API 35; the APK can also install on newer compatible Android versions.
-- Native Android platform UI, offline storage, no runtime third-party libraries.
-- Sleep launcher: standard 36 dp app icons, 48 sp clock, minimum 48 dp emergency-exit control in the top corner.
+Application ID remains `com.joel.forge`; versionCode increases from 1 to 2. Existing schedules, focus records, rules, goals and backups use the same data model. Theme is an optional `theme` preference inside the same saved document; older backups follow System by default.
 
-## Completed verification
+The redesign adds a three-destination floating capsule, a new native vector/adaptive logo, slate/lavender glass styling, Light/Dark/System appearance, redesigned native widgets and compact bedtime shortcuts. No new sensitive permission is added. The opt-in accessibility guard and calling exemptions are preserved.
 
-- `assembleDebug`: passed.
-- `testDebugUnitTest`: 24 tests, zero failures/errors/skips.
-- `lintDebug`: passed with zero errors. Remaining warnings concern intentional compatibility attributes and English-only interface text.
-- APK signature verification: passed, one signer, APK Signature Scheme v2.
-- ZIP alignment verification: passed.
-- Manifest inspection confirmed the correct application ID, version and SDK levels, with no internet, contacts, phone-state, microphone or call-log permission.
+Validation includes the original planning tests, theme/contrast checks, Android activity navigation and theme persistence checks, widget inflation and touch-target sizing, sleep-mode emergency exit, and actual rendered UI snapshots on a simulated Android 15 runtime. Real iQOO/OriginOS background and calling behaviour still requires device testing.
 
-## Testing limits
-
-The software-only emulator did not finish booting during the build session. No successful emulator UI or real-device test is claimed. Test installation, incoming/outgoing calls, Android widgets, and background accessibility behaviour on the actual iQOO before relying on bedtime restrictions. The app never promises tamper-proof or enterprise-level blocking.
-
-## Repository delivery
-
-Source is maintained at `https://github.com/joelop22/Forge`. GitHub Actions runs unit tests, Android lint, and APK compilation on updates to main. The initial write-access issue was resolved before this project was synced.
-
-## Update signing
-
-The accompanying private signing-backup archive preserves the development key used for the delivered APK. Keep it separate from this source repository. Future APK updates need the same key; otherwise Android requires uninstalling the previous build. Export app data before uninstalling.
+GitHub builds an unsigned release. The delivered personal APK is signed privately with the original FORGE key; private signing material is never uploaded to the public repository. The app remains subject to Android and Play Protect installation checks; the visual redesign does not remove those checks.

@@ -7,16 +7,67 @@ import android.graphics.drawable.*;
 import android.os.Build;
 import android.view.*;
 import android.widget.*;
+import java.util.*;
 import java.util.function.Consumer;
 
 final class Ui {
-  static final int BG = Color.rgb(16, 18, 17),
+  private static final Map<Activity, List<Dialog>> DIALOGS = new WeakHashMap<>();
+
+  static void closeDialogs(Activity activity) {
+    List<Dialog> dialogs = DIALOGS.remove(activity);
+    if (dialogs != null) for (Dialog d : new ArrayList<>(dialogs)) if (d.isShowing()) d.dismiss();
+  }
+
+  static int BG = Color.rgb(16, 18, 17),
       CARD = Color.rgb(27, 31, 28),
       TEXT = Color.rgb(242, 243, 239),
       MUTED = Color.rgb(164, 173, 166),
       MINT = Color.rgb(185, 228, 201),
       LINE = Color.rgb(48, 56, 50),
       RED = Color.rgb(245, 160, 151);
+  static boolean DARK = true;
+  static int ON_ACCENT = 0xFF171B2A, SELECTED = 0xFFA7AEFF, ON_SELECTED = 0xFF25294C;
+
+  static void use(ThemePalette p) {
+    DARK = p.dark;
+    BG = p.background;
+    CARD = p.surface;
+    TEXT = p.text;
+    MUTED = p.muted;
+    MINT = p.accent;
+    LINE = p.line;
+    RED = p.warning;
+    ON_ACCENT = p.onAccent;
+    SELECTED = p.selected;
+    ON_SELECTED = p.onSelected;
+  }
+
+  static Drawable ambient(Context c) {
+    GradientDrawable mist = new GradientDrawable();
+    mist.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+    mist.setGradientCenter(.95f, .18f);
+    mist.setGradientRadius(dp(c, 420));
+    mist.setColors(new int[] {DARK ? 0x203F468B : 0x307B73D8, 0x00000000});
+    return new LayerDrawable(new Drawable[] {new ColorDrawable(BG), mist});
+  }
+
+  static Drawable glass(Context c, int radius) {
+    GradientDrawable g =
+        new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            DARK ? new int[] {0xC6424762, 0xC325293C} : new int[] {0xEFFFFFFF, 0xCDECEAF8});
+    g.setCornerRadius(dp(c, radius));
+    g.setStroke(dp(c, 1), DARK ? 0x55D6D7F6 : 0xF4FFFFFF);
+    return g;
+  }
+
+  static LinearLayout glassPanel(Context c) {
+    LinearLayout l = col(c);
+    pad(l, 20, 18, 20, 18);
+    l.setBackground(glass(c, 22));
+    l.setElevation(dp(c, DARK ? 2 : 4));
+    return l;
+  }
 
   static int dp(Context c, float v) {
     return Math.round(v * c.getResources().getDisplayMetrics().density);
@@ -85,7 +136,7 @@ final class Ui {
   static LinearLayout panel(Context c) {
     LinearLayout l = col(c);
     pad(l, 16, 16, 16, 16);
-    l.setBackground(bg(CARD, LINE, 16, c));
+    l.setBackground(bg(CARD, 0, 18, c));
     return l;
   }
 
@@ -96,13 +147,13 @@ final class Ui {
   }
 
   static TextView button(Context c, String label, boolean primary, Runnable click) {
-    TextView t = bold(c, label, 14, primary ? BG : TEXT);
+    TextView t = bold(c, label, 14, primary ? ON_ACCENT : TEXT);
     t.setGravity(Gravity.CENTER);
     t.setMinHeight(dp(c, 48));
     pad(t, 14, 8, 14, 8);
     Drawable normal = bg(primary ? MINT : CARD, primary ? 0 : LINE, 12, c);
     t.setBackground(
-        new RippleDrawable(android.content.res.ColorStateList.valueOf(0x337FA98C), normal, null));
+        new RippleDrawable(android.content.res.ColorStateList.valueOf(0x337C82D7), normal, null));
     t.setOnClickListener(v -> click.run());
     t.setContentDescription(label);
     return t;
@@ -158,6 +209,7 @@ final class Ui {
     s.setMinHeight(dp(p.getContext(), 52));
     s.setChecked(checked);
     s.setThumbTintList(android.content.res.ColorStateList.valueOf(MINT));
+    s.setTrackTintList(android.content.res.ColorStateList.valueOf(LINE));
     s.setOnCheckedChangeListener((b, v) -> change.accept(v));
     p.addView(s, new LinearLayout.LayoutParams(-1, -2));
     return s;
@@ -201,6 +253,13 @@ final class Ui {
       w.setLayout(-1, (int) (a.getResources().getDisplayMetrics().heightPixels * .88f));
     }
     d.show();
+    d.setOwnerActivity(a);
+    DIALOGS.computeIfAbsent(a, k -> new ArrayList<>()).add(d);
+    d.setOnDismissListener(
+        ignored -> {
+          List<Dialog> list = DIALOGS.get(a);
+          if (list != null) list.remove(d);
+        });
     if (w != null)
       w.setLayout(-1, (int) (a.getResources().getDisplayMetrics().heightPixels * .88f));
     return d;
@@ -222,7 +281,12 @@ final class Ui {
   static void insets(Activity a, View root) {
     a.getWindow().setStatusBarColor(BG);
     a.getWindow().setNavigationBarColor(BG);
-    a.getWindow().getDecorView().setSystemUiVisibility(0);
+    a.getWindow()
+        .getDecorView()
+        .setSystemUiVisibility(
+            DARK
+                ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     root.setOnApplyWindowInsetsListener(
         (v, in) -> {
           if (Build.VERSION.SDK_INT >= 30) {
@@ -266,6 +330,35 @@ final class Ui {
       p.setStrokeWidth(1.7f);
       path.reset();
       switch (name) {
+        case "sun":
+          c.drawCircle(12, 12, 4, p);
+          for (int i = 0; i < 8; i++) {
+            double r = i * Math.PI / 4;
+            c.drawLine(
+                (float) (12 + 7 * Math.cos(r)),
+                (float) (12 + 7 * Math.sin(r)),
+                (float) (12 + 10 * Math.cos(r)),
+                (float) (12 + 10 * Math.sin(r)),
+                p);
+          }
+          break;
+        case "leaf":
+          path.moveTo(4, 18);
+          path.cubicTo(1, 6, 12, 3, 21, 3);
+          path.cubicTo(21, 14, 15, 22, 5, 19);
+          path.moveTo(4, 21);
+          path.lineTo(15, 10);
+          c.drawPath(path, p);
+          break;
+        case "more":
+          c.drawCircle(5, 12, 1, p);
+          c.drawCircle(12, 12, 1, p);
+          c.drawCircle(19, 12, 1, p);
+          break;
+        case "grid":
+          for (int x = 4; x < 19; x += 10)
+            for (int y = 4; y < 19; y += 10) c.drawRoundRect(x, y, x + 6, y + 6, 1, 1, p);
+          break;
         case "today":
           path.moveTo(3, 11);
           path.lineTo(12, 3);

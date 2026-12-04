@@ -1,15 +1,31 @@
 <resources>
     <style name="ForgeTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#B9E4C9</item>
+        <item name="android:colorAccent">#A7AEFF</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowBackground">#101211</item>
-        <item name="android:statusBarColor">#101211</item>
-        <item name="android:navigationBarColor">#101211</item>
+        <item name="android:windowBackground">#10121A</item>
+        <item name="android:statusBarColor">#10121A</item>
+        <item name="android:navigationBarColor">#10121A</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="ForgeDark" parent="ForgeTheme" />
+    <style name="ForgeLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#6268CB</item>
+        <item name="android:windowBackground">#F5F3F8</item>
+        <item name="android:statusBarColor">#F5F3F8</item>
+        <item name="android:navigationBarColor">#F5F3F8</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
     <string name="app_name">FORGE</string>
+    <string name="widget_exit">Exit</string>
+    <string name="widget_emergency_exit">Emergency Exit</string>
+    <string name="widget_done">Done</string>
+    <string name="widget_phone">Phone</string>
+    <string name="widget_apps">Open apps</string>
     <string name="widget_day">Your day, with direction</string>
     <string name="widget_next">Your next action</string>
     <string name="widget_open">Open</string>

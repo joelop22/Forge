@@ -2,24 +2,35 @@
 
 A lightweight, offline Android day planner with daily essentials, weekly rules, focus sessions, flexible day exceptions, bedtime app restrictions, and two native home-screen widgets.
 
+## Version 1.1 — quieter daily planning
+
+- Three floating capsule destinations: **Today**, **Plan**, and **Life**.
+- Slate/lavender/porcelain colors, restrained translucent surfaces, and a new adaptive ribbon-F icon.
+- **Profile → Appearance → Light / Dark / System**. The choice is saved with app data and also drives widget colors.
+- Today shows one current activity, the next activity and daily essentials. Morning/evening routines and recovery controls are in its overflow menu.
+- Plan has a week selector and a compact timeline. Completed activities can be expanded; missed work stays visible. Tap the month to choose another date.
+- Life groups rules, goals, weekly review, ideas and progress. Detailed editing and history are contextual rather than always displayed.
+- Standard-sized bedtime app icons, a modest clock, full calling access and immediate corner Emergency Exit.
+- Resizable focus and compact widgets, native running countdowns, and separate bedtime Phone / Open apps / Exit controls.
+
 ## Build
 
 Requirements: JDK 17+, Android SDK platform 35 and build tools 35.0.0.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew testDebugUnitTest lintDebug assembleRelease
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
+The CI artifact is intentionally **unsigned**: `app/build/outputs/apk/release/app-release-unsigned.apk`. It must be signed before installation. The APK delivered through ChatGPT is signed separately with the original FORGE development key so it can update the original 1.0.0 install. No signing key is committed to GitHub or placed in public Actions artifacts.
 
-Open the project in Android Studio, or push it to `joelop22/Forge` to run the included GitHub Actions build. In GitHub, open **Actions → Build FORGE APK → latest successful run → FORGE-1.0.0-APK**. Download and extract the artifact ZIP, then install the APK.
+For local development, `./gradlew assembleDebug` produces an installable development APK. Reuse the original signing-backup key if you need to update an existing installation; a fresh Android environment otherwise creates a different debug key. Export your app backup before any uninstall.
 
-This is a signed personal development build. Android requires APKs to be signed even for private installations. Keep the original development signing key to install future updates without uninstalling. To reuse that key on GitHub Actions, optionally add its base64 bytes as repository secret `FORGE_SIGNING_KEY`. Without it, a clean build runner creates a new development key. Never commit signing keys to this repository.
+GitHub Actions runs logic and Android UI tests, lint and release compilation on updates. Validation artifacts include actual rendered UI snapshots from Robolectric, rather than generated design concepts.
 
 ## First run
 
 1. Enter your name, bedtime, and wake-up time.
-2. In Schedule, edit the sample Workday and Weekend routines to match your actual work hours. Sample tasks are editable starting points, not personalized obligations.
+2. In Plan, edit the sample Workday and Weekend routines to match your actual work hours. Sample tasks are editable starting points, not personalized obligations.
 3. Mark up to three daily essentials.
 4. In Settings → Sleep schedule & allowed apps, select the apps available at bedtime. Phone, contacts, alarms, system settings, and emergency services are exempt.
 5. Enable notifications and precise alerts for timely reminders.
@@ -39,7 +50,7 @@ This is a signed personal development build. Android requires APKs to be signed 
 - Outing preview: move, excuse, keep, or shorten affected activities. Cross-midnight outings are supported.
 - Outing exceptions do not automatically change weekly rules or the usual bedtime. A one-night bedtime change is a separate choice.
 - Recovery-plan preview and low-energy day; no false task completion or punishment for an adjusted day.
-- Scheduled Sleep Mode and a normal-sized allowed-app launcher: 48sp clock, 36dp app icons, 48dp Emergency Exit control in the corner.
+- Scheduled Sleep Mode and a normal-sized allowed-app launcher: 42–44sp clock, 32dp app icons, 48dp Emergency Exit control in the corner.
 - Incoming and outgoing calls, dial pad, contacts, and normal Phone-app functionality remain available. FORGE does not replace the dialer.
 - Immediate Emergency Exit pauses every FORGE restriction for 15 minutes, with an extension action and no discipline penalty. It does not bypass Android's lock screen.
 - Full-size and compact resizable native widgets. Widget actions use saved task IDs and persistent data so stale clicks cannot complete a different task.
