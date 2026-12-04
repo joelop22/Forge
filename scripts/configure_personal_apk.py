@@ -28,13 +28,21 @@ def validate(config):
 def configure_apk(unsigned_apk, config_path, output_apk):
     config = json.loads(Path(config_path).read_text())
     validate(config)
-    target = "res/raw/firebase_client.json"
     with zipfile.ZipFile(unsigned_apk) as source:
-        if source.namelist().count(target) != 1:
+        # AAPT can shorten release resource paths, e.g. res/lb.json. Locate the
+        # unique exact placeholder rather than assuming the source filename.
+        candidates = []
+        for entry in source.infolist():
+            if (entry.filename.startswith("res/") and entry.filename.endswith(".json")
+                    and entry.file_size <= 16384):
+                try:
+                    if json.loads(source.read(entry)) == {"configured": False}:
+                        candidates.append(entry.filename)
+                except (ValueError, UnicodeDecodeError):
+                    pass
+        if len(candidates) != 1 or source.namelist().count(candidates[0]) != 1:
             raise ValueError("APK does not contain exactly one Firebase config placeholder")
-        placeholder = json.loads(source.read(target))
-        if placeholder.get("configured", True) is not False:
-            raise ValueError("Expected an unconfigured public build")
+        target = candidates[0]
         with zipfile.ZipFile(output_apk, "w") as result:
             for entry in source.infolist():
                 if entry.filename == target:
