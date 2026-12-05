@@ -241,11 +241,25 @@ public class ReliabilityUiTest {
 
   @Test
   public void thirtySecondTestSurvivesUnrelatedScheduleRefresh() {
+    long before = System.currentTimeMillis();
     Scheduler.test(context);
+    long after = System.currentTimeMillis();
     long at = registered().optJSONObject("test").optLong("at");
     Scheduler.schedule(context);
     assertEquals(at, registered().optJSONObject("test").optLong("at"));
-    assertEquals(30000, at - System.currentTimeMillis());
+    assertTrue(at >= before + 30000 && at <= after + 30000);
+  }
+
+  @Test
+  public void deliveredTestIsAcceptedOnlyOnce() {
+    Scheduler.test(context);
+    JSONObject e = registered().optJSONObject("test");
+    Intent i = Shadows.shadowOf(Scheduler.pending(context, "test", e)).getSavedIntent();
+    assertNotNull(Scheduler.consume(context, i, e.optLong("at")));
+    assertNull(Scheduler.consume(context, i, e.optLong("at")));
+    assertEquals(
+        e.optLong("at"),
+        context.getSharedPreferences("forge_alarms", 0).getLong("testDeliveredAt", 0));
   }
 
   @Test

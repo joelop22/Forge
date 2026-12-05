@@ -8,6 +8,25 @@ import org.json.*;
 import org.junit.Test;
 
 public class AlarmPlanTest {
+  @Test
+  public void savingSevenAmAlsoUpdatesOldManualElevenThirtyEnd() {
+    JSONObject d = data();
+    Engine.put(d, "sleepManualUntil", at("2026-12-05T11:30"));
+    SleepTimes.save(
+        d, true, 1350, 420, 127, Instant.ofEpochMilli(at("2026-12-05T06:00")).atZone(india));
+    assertEquals(at("2026-12-05T07:00"), d.optLong("sleepManualUntil"));
+  }
+
+  @Test
+  public void disablingSleepAlsoEndsAnActiveManualSession() {
+    JSONObject d = data();
+    Engine.put(d, "sleepManualUntil", at("2026-12-05T11:30"));
+    SleepTimes.save(
+        d, false, 1350, 420, 127, Instant.ofEpochMilli(at("2026-12-05T06:00")).atZone(india));
+    assertEquals(0, d.optLong("sleepManualUntil"));
+    assertFalse(Engine.sleeping(d, Instant.ofEpochMilli(at("2026-12-05T06:00")).atZone(india)));
+  }
+
   final ZoneId india = ZoneId.of("Asia/Kolkata");
 
   JSONObject data() {

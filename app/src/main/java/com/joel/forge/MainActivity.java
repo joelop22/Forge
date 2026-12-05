@@ -2613,6 +2613,14 @@ public class MainActivity extends Activity {
                             morning.setText(Engine.time(m));
                           }));
               Ui.field(p, "WAKE-UP", morning);
+              if (snapshot.optLong("sleepManualUntil") > System.currentTimeMillis())
+                p.addView(
+                    Ui.text(
+                        this,
+                        "Saving also updates the current manual sleep session to the next chosen"
+                            + " wake-up time. Turning the schedule off ends that manual session.",
+                        12,
+                        Ui.MUTED));
               Ui.label(p, "NIGHTS TO FOLLOW");
               CheckBox[] days = new CheckBox[7];
               String[] names = {
@@ -2647,10 +2655,8 @@ public class MainActivity extends Activity {
                         dialog[0].dismiss();
                         edit(
                             d -> {
-                              Engine.put(d, "sleepEnabled", enabled[0]);
-                              Engine.put(d, "sleepStart", bed[0]);
-                              Engine.put(d, "sleepEnd", wake[0]);
-                              Engine.put(d, "sleepDays", selected);
+                              SleepTimes.save(
+                                  d, enabled[0], bed[0], wake[0], selected, ZonedDateTime.now());
                               Engine.history(
                                   d, "Updated usual sleep schedule", System.currentTimeMillis());
                             });
