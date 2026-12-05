@@ -1,6 +1,10 @@
-# FORGE 1.4.0 — reusable schedules and actionable meal reminders
+# FORGE 1.5.0 — reminder reliability and Sleep Mode fixes
 
-Package `com.joel.forge`, versionCode 5. Uses the original signing certificate to update 1.0–1.3 without uninstalling. Timetables, rules, to-dos, meal plans and settings retain their existing schema and storage.
+Package `com.joel.forge`, versionCode 6. Uses the original signing certificate to update 1.0–1.4 without uninstalling. Timetables, rules, to-dos, meal plans and settings retain their existing schema and storage.
+
+1.5 replaces the shared alarm PendingIntent with independent keyed identities, retains unchanged alarms and cancels changed/legacy ones. Explicit wake alarms use AlarmClockInfo with granted precise access. Boot/upgrade/time/timezone/permission broadcasts rebuild the registry. Delivery checks reject mismatched, early, stale or obsolete schedule notices; an expired wake notification is never replayed as current. The app does not guarantee that Android/OEM restrictions will deliver every alarm. The timing screen reports setup and provides a real 30-second notification test.
+
+The guard uses fresh package events with a 180 ms debounce, invalidates superseded decisions and does not redirect on a polling timer. No screen retrieval, overlay, root, device-owner, keyguard bypass or gesture interception is added. Active keyboard/document-picking access remains exempt. Selected sleep-allowed apps override other FORGE app-limit modes while sleep is active. ManageActivity provides safe settings access. Optional HomeActivity only controls the HOME destination after an explicit Android role selection, forwarding outside sleep to a user-chosen normal launcher. No role change is made automatically. Physical-device gesture and background timing checks remain necessary.
 
 Schedules migrate once: only unchanged built-in sample templates are replaced with empty starter names. Existing day activities and modified/custom templates remain saved. Weekly assignments, meal defaults and schedule metadata extend the same backup document. Generated activity IDs remain stable across refreshes; date overrides, started/completed/linked work and committed days are protected. Plan editing uses a private draft, explicit save and concurrent-change validation. Settings changes refresh managed days; one-day overrides remain independent.
 

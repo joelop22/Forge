@@ -227,7 +227,7 @@ public class SchedulesTest {
     long at = date.atStartOfDay(ZoneId.systemDefault()).plusMinutes(480).toInstant().toEpochMilli();
     assertEquals(
         1,
-        ReminderPlan.events(d, at - 1000).stream()
+        ReminderPlan.events(d, at - 5 * 60000L - 1000).stream()
             .filter(e -> e.date.equals(date.toString()) && e.title.equals("Breakfast"))
             .count());
     JSONObject times = Engine.copy(Schedules.mealTimes(d));
@@ -235,7 +235,7 @@ public class SchedulesTest {
     Schedules.saveMealTimes(d, times);
     assertEquals(
         0,
-        ReminderPlan.events(d, at - 1000).stream()
+        ReminderPlan.events(d, at - 5 * 60000L - 1000).stream()
             .filter(e -> e.title.equals("Breakfast"))
             .count());
   }

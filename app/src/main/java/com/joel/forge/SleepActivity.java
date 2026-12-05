@@ -240,7 +240,7 @@ public class SleepActivity extends Activity {
             "Sleep settings",
             () ->
                 startActivity(
-                    new Intent(this, MainActivity.class)
+                    new Intent(this, ManageActivity.class)
                         .putExtra("manage", true)
                         .putExtra("route", "settings")));
     manage.setTextColor(Ui.MUTED);

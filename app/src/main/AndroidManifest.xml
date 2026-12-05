@@ -6,6 +6,7 @@
     <!-- Granted through the user-controlled Usage access app-op, not a runtime permission. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <queries>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
         <intent><action android:name="android.intent.action.SHOW_ALARMS" /></intent>
@@ -19,6 +20,10 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <activity android:name=".SleepActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" />
+        <activity android:name=".ManageActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask" android:taskAffinity="com.joel.forge.home" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity>
         <service android:name=".GuardService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true" android:label="FORGE bedtime &amp; focus guard">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/guard_service" />

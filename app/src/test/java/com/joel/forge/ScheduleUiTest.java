@@ -33,6 +33,7 @@ public class ScheduleUiTest {
     Engine.put(d, "onboarded", true);
     Engine.put(d, "theme", "dark");
     Engine.put(d, "reminderBaselineAt", 0);
+    Engine.put(d, "advanceReminderMinutes", 0);
     Store.replace(context, d);
   }
 

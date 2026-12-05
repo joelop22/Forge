@@ -2,6 +2,15 @@
 
 A lightweight, offline Android day planner with daily essentials, weekly rules, focus sessions, flexible day exceptions, bedtime app restrictions, and two native home-screen widgets.
 
+## Version 1.5 — reminder timing and stable Sleep Mode
+
+- Bedtime, wake-up, outing, focus and emergency boundaries have independent immutable PendingIntents. The old shared boundary alarm is retired. Unchanged alarms are retained; edits cancel/re-register changed targets. Boot, app upgrade, time/time-zone changes and precise-alarm permission changes force a rebuild in the phone's local zone. Wake-up uses `setAlarmClock` when exact-alarm access is available; denied access uses a visibly labelled inexact fallback.
+- Receivers verify registered identity, time, current schedule and a two-minute freshness window before showing a wake/sleep notice. Old 7 AM wake notices cannot replay at 11:30 AM. Activity start notices expire after two minutes; other planner notices expire after fifteen. Late delivery is suppressed rather than represented as on-time delivery.
+- The package-only accessibility guard debounces new foreground events, invalidates old observations on app/keyboard/system changes and never periodically reopens Sleep using a remembered package. The timer maintains sleep/widget state only. Selected bedtime apps take priority over focus/daily-limit rules during Sleep Mode. The current keyboard and document picker are exempt. The guard still retrieves no screen content and performs no gestures.
+- Sleep's Settings entry opens a separate in-app management activity, so editing does not require Emergency Exit or pausing other-app restrictions.
+- Optional **Settings → Sleep & allowed apps → FORGE Home mode** asks Android to let the user select FORGE as the default Home app. While sleep is active, the Home gesture routes to Sleep; otherwise it opens the previously selected/chosen usual launcher. The default Home role is not changed automatically at bedtime or wake-up. Emergency access allows the usual launcher. Android Home settings are always reachable; this is not kiosk/device-owner mode or a security lock.
+- Settings is a short menu: Schedules, Meals, Sleep & allowed apps, Reminders and Appearance. Advanced contains focus/rule/backup options. Timing setup displays next reminder/wake-up, exact-alarm and notification access, battery guidance, local phone time and a 30-second delivery test. Origin OS background controls and gesture/delivery behaviour still require real-phone validation.
+
 ## Version 1.4 — your schedules, meal times and reminder actions
 
 - **Profile → Settings → Schedules** creates empty routines, edits activities with start/end time pickers, assigns weekdays, duplicates, renames and deletes schedules. Weekdays, Weekend, Holiday and Busy day are empty starter names. Existing custom templates and saved days migrate without losing work.

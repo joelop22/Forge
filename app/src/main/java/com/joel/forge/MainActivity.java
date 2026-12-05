@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
       lifePage = state.getInt("lifePage", 0);
       selectedDate = LocalDate.parse(state.getString("date", Engine.date()));
     }
-    manage = getIntent().getBooleanExtra("manage", false);
+    manage = this instanceof ManageActivity || getIntent().getBooleanExtra("manage", false);
     render();
   }
 
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
   protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
     setIntent(i);
-    manage = i.getBooleanExtra("manage", false);
+    manage = this instanceof ManageActivity || i.getBooleanExtra("manage", false);
     routeOpened = false;
     render();
   }
@@ -86,6 +86,10 @@ public class MainActivity extends Activity {
       startActivity(new Intent(this, SleepActivity.class));
     }
     String route = getIntent().getStringExtra("route");
+    if (!routeOpened && "timing".equals(route)) {
+      routeOpened = true;
+      SettingsUi.timing(this);
+    }
     if (!routeOpened && ("activity".equals(route) || "activityTime".equals(route))) {
       routeOpened = true;
       String date = getIntent().getStringExtra("date"), id = getIntent().getStringExtra("blockId");
@@ -2366,21 +2370,42 @@ public class MainActivity extends Activity {
   }
 
   private void settings() {
+    SettingsUi.open(this);
+  }
+
+  void openAppearance() {
+    appearance();
+  }
+
+  void openAdvanced() {
+    advancedSettings();
+  }
+
+  void openSleepSchedule() {
+    sleepSettings();
+  }
+
+  void openSleepApps() {
+    appPicker(
+        "Bedtime-allowed apps",
+        Engine.array(Store.read(this), "allowed"),
+        apps -> edit(d -> Engine.put(d, "allowed", apps)));
+  }
+
+  void openGuardSetup() {
+    guardDisclosure();
+  }
+
+  void openSleepOptions() {
+    sleepOptions();
+  }
+
+  private void advancedSettings() {
     JSONObject snapshot = Store.read(this);
     Ui.sheet(
         this,
-        "Settings",
+        "Advanced",
         p -> {
-          p.addView(
-              Ui.text(this, "FORGE 1.4.0 · Native Android · Optional online AI", 13, Ui.MUTED));
-          p.addView(Ui.action(this, "Appearance", this::appearance));
-          p.addView(Ui.button(this, "Schedules", false, () -> ScheduleUi.schedules(this)));
-          p.addView(Ui.button(this, "Meal times", false, () -> ScheduleUi.mealTimes(this)));
-          p.addView(
-              Ui.button(
-                  this, "Activity reminders", false, () -> ScheduleUi.reminderSettings(this)));
-          Ui.space(p, 12);
-          p.addView(Ui.button(this, "Sleep schedule & allowed apps", false, this::sleepSettings));
           Ui.space(p, 10);
           p.addView(
               Ui.button(
@@ -2630,6 +2655,19 @@ public class MainActivity extends Activity {
                                   d, "Updated usual sleep schedule", System.currentTimeMillis());
                             });
                       }));
+              p.addView(Ui.action(this, "More sleep options", this::sleepOptions));
+            });
+  }
+
+  private void sleepOptions() {
+    JSONObject snapshot = Store.read(this);
+    final int[] wake = {snapshot.optInt("sleepEnd")};
+    final Dialog[] dialog = new Dialog[1];
+    dialog[0] =
+        Ui.sheet(
+            this,
+            "More sleep options",
+            p -> {
               Ui.line(p);
               p.addView(
                   Ui.button(

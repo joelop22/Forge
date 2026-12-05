@@ -69,6 +69,16 @@ final class Apps {
     s.add(resolve(c, new Intent(AlarmClock.ACTION_SHOW_ALARMS)));
     s.add(resolve(c, new Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)));
     s.add(resolve(c, new Intent(Settings.ACTION_SETTINGS)));
+    String keyboard =
+        Settings.Secure.getString(c.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+    ComponentName ime = keyboard == null ? null : ComponentName.unflattenFromString(keyboard);
+    if (ime != null) s.add(ime.getPackageName());
+    s.add(
+        resolve(
+            c,
+            new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .setType("application/json")
+                .addCategory(Intent.CATEGORY_OPENABLE)));
     try {
       String dialer =
           ((TelecomManager) c.getSystemService(Context.TELECOM_SERVICE)).getDefaultDialerPackage();
@@ -152,11 +162,29 @@ final class Apps {
     return total;
   }
 
+  static String recentForeground(Context c) {
+    if (!usageEnabled(c)) return "";
+    long now = System.currentTimeMillis();
+    String pkg = "";
+    try {
+      UsageEvents events =
+          c.getSystemService(UsageStatsManager.class).queryEvents(now - 10000, now);
+      if (events == null) return "";
+      UsageEvents.Event e = new UsageEvents.Event();
+      while (events.hasNextEvent()) {
+        events.getNextEvent(e);
+        if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) pkg = e.getPackageName();
+      }
+    } catch (RuntimeException ignored) {
+    }
+    return pkg == null ? "" : pkg;
+  }
+
   static String restriction(Context c, JSONObject d, String pkg) {
     long now = System.currentTimeMillis();
     if (Engine.bypass(d, now) || critical(c).contains(pkg)) return "";
-    if (Engine.sleeping(d, ZonedDateTime.now()) && !allowed(c, d, false).contains(pkg))
-      return "Sleep Mode";
+    if (Engine.sleeping(d, ZonedDateTime.now()))
+      return allowed(c, d, false).contains(pkg) ? "" : "Sleep Mode";
     JSONObject f = Engine.object(d, "focus");
     if (d.optBoolean("focusBlock") && f.optBoolean("running") && !allowed(c, d, true).contains(pkg))
       return "Focus Mode";
@@ -182,6 +210,7 @@ final class Apps {
       return;
     }
     try {
+      GuardService.handoff(pkg);
       c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     } catch (Exception e) {
       Ui.toast(c, "Could not open this app.");

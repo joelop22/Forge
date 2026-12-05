@@ -1,39 +1,45 @@
 package com.joel.forge;
 
 import android.content.*;
+import org.json.JSONObject;
 
 public class ScheduleReceiver extends BroadcastReceiver {
   @Override
   public void onReceive(Context c, Intent i) {
-    if ("com.joel.forge.BOUNDARY".equals(i.getAction())
-        && System.currentTimeMillis() - i.getLongExtra("at", 0) < 300000) {
-      String type = i.getStringExtra("type"), title = i.getStringExtra("title");
-      if ("overrideEnd".equals(type)) {
+    long now = System.currentTimeMillis();
+    boolean boundary = "com.joel.forge.BOUNDARY_V2".equals(i.getAction());
+    JSONObject event = boundary ? Scheduler.consume(c, i, now) : null;
+    if (event != null) {
+      String type = event.optString("type");
+      if (type.equals("overrideEnd")) {
         c.getSystemService(android.app.NotificationManager.class).cancel(77);
         c.getSystemService(android.app.NotificationManager.class).cancel(78);
       }
-      if ("outingStart".equals(type))
+      if (type.equals("outingStart"))
         Store.edit(
             c,
             d -> {
-              if (Engine.object(d, "focus").optBoolean("running"))
-                Engine.pauseFocus(d, System.currentTimeMillis());
+              if (Engine.object(d, "focus").optBoolean("running")) Engine.pauseFocus(d, now);
             });
-      if ("overrideWarning".equals(type))
-        Scheduler.notify(
-            c, 78, title, "Extend access if you still need it. Calls remain available.", false);
-      else if (!"refresh".equals(type) && !"planner".equals(type))
+      if (!type.equals("refresh")
+          && !type.equals("planner")
+          && Store.read(c).optBoolean("reminders", true))
         Scheduler.notify(
             c,
-            40,
-            title == null ? "Your routine" : title,
-            "sleep".equals(type)
-                ? "Your allowed apps and calling remain available."
-                : "Tap to review your day.",
-            "sleep".equals(type));
+            type.equals("test") ? 703 : type.equals("overrideWarning") ? 78 : 40,
+            event.optString("title"),
+            type.equals("test")
+                ? "Scheduled for "
+                    + MainActivity.epochTime(event.optLong("at"))
+                    + " · delivered "
+                    + MainActivity.epochTime(now)
+                : type.equals("sleep")
+                    ? "Your allowed apps and calling remain available."
+                    : "Tap to review your day.",
+            type.equals("sleep"));
     }
-    PlannerNotifications.dispatch(c, System.currentTimeMillis());
+    PlannerNotifications.dispatch(c, now);
     ForgeWidget.refresh(c);
-    Scheduler.schedule(c);
+    Scheduler.schedule(c, !boundary);
   }
 }

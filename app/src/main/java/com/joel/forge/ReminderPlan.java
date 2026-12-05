@@ -161,7 +161,11 @@ final class ReminderPlan {
                 effective(d, s.optLong("at"))),
             now);
     }
-    out.removeIf(e -> e.at < d.optLong("reminderBaselineAt", 0));
+    out.removeIf(
+        e ->
+            e.at < d.optLong("reminderBaselineAt", 0)
+                || now - e.at
+                    > (e.type.equals("activity") || e.type.equals("block") ? 120000L : 900000L));
     out.sort(Comparator.comparingLong(e -> e.at));
     return out;
   }
